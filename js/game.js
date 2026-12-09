@@ -4,6 +4,8 @@
  * camera tracking, and high-level game state transitions.
  */
 
+import { Player } from './player.js';
+
 export const GAME_STATES = {
   MENU: 'MENU',
   PLAYING: 'PLAYING',
@@ -41,6 +43,8 @@ export class GameEngine {
       height: LOGICAL_HEIGHT,
       theme: 'workshop',
     };
+
+    this.player = new Player(LOGICAL_WIDTH * 0.25, LOGICAL_HEIGHT * 0.5);
 
     this.resizeCanvas();
     this._boundResize = () => this.resizeCanvas();
@@ -122,7 +126,12 @@ export class GameEngine {
 
   update(dt) {
     // Subclasses or wired systems hook into update
-    if (this.camera.shakeTime > 0 && this.state !== GAME_STATES.PLAYING) {
+    if (this.state === GAME_STATES.PLAYING) {
+      this.player.applyMoveInput(0, 0, dt);
+      this.player.x += this.player.vx * dt;
+      this.player.y += this.player.vy * dt;
+      this.updateCamera(this.player.x, this.player.y, dt);
+    } else if (this.camera.shakeTime > 0) {
       this.camera.shakeTime = Math.max(0, this.camera.shakeTime - dt);
     }
   }
@@ -203,12 +212,13 @@ export class GameEngine {
   }
 
   renderWorld(ctx) {
-    // Hook for active entities in future milestones
     const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTime * 2);
     ctx.fillStyle = `rgba(56, 242, 255, ${0.08 + pulse * 0.06})`;
     ctx.beginPath();
     ctx.arc(this.world.width / 2, this.world.height / 2, 42, 0, Math.PI * 2);
     ctx.fill();
+
+    this.player.render(ctx, this.elapsedTime);
   }
 
   renderAtmosphereOverlay(ctx) {
