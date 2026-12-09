@@ -5,6 +5,8 @@
  */
 
 import { Player } from './player.js';
+import { InputManager } from './input.js';
+import { stepPlayerPhysics } from './physics.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -45,6 +47,9 @@ export class GameEngine {
     };
 
     this.player = new Player(LOGICAL_WIDTH * 0.25, LOGICAL_HEIGHT * 0.5);
+    this.input = new InputManager(canvas);
+    this.walls = [];
+    this.solids = [];
 
     this.resizeCanvas();
     this._boundResize = () => this.resizeCanvas();
@@ -122,18 +127,28 @@ export class GameEngine {
       this.rafId = null;
     }
     window.removeEventListener('resize', this._boundResize);
+    if (this.input) this.input.destroy();
   }
 
   update(dt) {
-    // Subclasses or wired systems hook into update
+    if (this.input.wasPressed('Escape')) {
+      if (this.state === GAME_STATES.PLAYING) {
+        this.state = GAME_STATES.PAUSED;
+      } else if (this.state === GAME_STATES.PAUSED) {
+        this.state = GAME_STATES.PLAYING;
+      }
+    }
+
     if (this.state === GAME_STATES.PLAYING) {
-      this.player.applyMoveInput(0, 0, dt);
-      this.player.x += this.player.vx * dt;
-      this.player.y += this.player.vy * dt;
+      const move = this.input.getMovementVector();
+      this.player.applyMoveInput(move.x, move.y, dt);
+      stepPlayerPhysics(this.player, this.world, this.walls, this.solids, dt);
       this.updateCamera(this.player.x, this.player.y, dt);
     } else if (this.camera.shakeTime > 0) {
       this.camera.shakeTime = Math.max(0, this.camera.shakeTime - dt);
     }
+
+    this.input.endFrame();
   }
 
   render() {
