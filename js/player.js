@@ -62,12 +62,36 @@ export class Player {
     this.isDashing = false;
     this.dashTimer = 0;
     this.dashCooldown = 0;
+    this.dashCooldownMax = 0.42;
+    this.dashDuration = 0.16;
     this.afterimages = [];
     this.lastSafeX = x;
     this.lastSafeY = y;
     this.onPlatform = false;
     this.walkCycle = 0;
     this.bobOffset = 0;
+  }
+
+  tryStartDash(moveX, moveY, battery) {
+    if (this.isDashing || this.dashCooldown > 0) return false;
+    if (battery && !battery.consumeDash()) return false;
+
+    const mag = Math.hypot(moveX, moveY);
+    if (mag > 0.01) {
+      this.dashDirX = moveX / mag;
+      this.dashDirY = moveY / mag;
+      this.facingX = this.dashDirX;
+      this.facingY = this.dashDirY;
+      this.facingAngle = Math.atan2(this.dashDirY, this.dashDirX);
+    } else {
+      this.dashDirX = this.facingX;
+      this.dashDirY = this.facingY;
+    }
+
+    this.isDashing = true;
+    this.dashTimer = this.dashDuration || 0.16;
+    this.dashCooldown = this.dashCooldownMax || 0.42;
+    return true;
   }
 
   applyMoveInput(moveX, moveY, dt) {

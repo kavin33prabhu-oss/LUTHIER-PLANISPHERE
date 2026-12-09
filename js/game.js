@@ -9,6 +9,7 @@ import { InputManager } from './input.js';
 import { stepPlayerPhysics, distance, clamp } from './physics.js';
 import { PlanisphereMachine } from './planisphere.js';
 import { ConstellationManager } from './constellation.js';
+import { DualBatterySystem } from './battery.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -50,6 +51,7 @@ export class GameEngine {
 
     this.player = new Player(LOGICAL_WIDTH * 0.25, LOGICAL_HEIGHT * 0.5);
     this.input = new InputManager(canvas);
+    this.battery = new DualBatterySystem();
     this.walls = [];
     this.solids = [];
     this.machines = [];
@@ -147,7 +149,16 @@ export class GameEngine {
 
     if (this.state === GAME_STATES.PLAYING) {
       const move = this.input.getMovementVector();
+
+      if (this.input.wasPressed('Space')) {
+        const dashed = this.player.tryStartDash(move.x, move.y, this.battery);
+        if (dashed) {
+          this.onPlayerDash();
+        }
+      }
+
       this.player.applyMoveInput(move.x, move.y, dt);
+      this.battery.update(dt, this.player.isDashing);
       stepPlayerPhysics(this.player, this.world, this.walls, [...this.solids, ...this.machines], dt);
 
       this.updateMachines(dt);
@@ -253,9 +264,17 @@ export class GameEngine {
     }
   }
 
+  onPlayerDash() {
+    // Hooked by particles & audio
+  }
+
   tryActivateMachine(machine) {
     if (!machine || machine.activated) return false;
     if (!this.isMachineUnlocked(machine) || !machine.isAllAligned()) {
+      machine.errorFlash = 1;
+      return false;
+    }
+    if (!this.battery.consumePlanisphere(machine.energyCost)) {
       machine.errorFlash = 1;
       return false;
     }
