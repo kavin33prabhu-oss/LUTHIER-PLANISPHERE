@@ -6,7 +6,8 @@
 
 import { Player } from './player.js';
 import { InputManager } from './input.js';
-import { stepPlayerPhysics } from './physics.js';
+import { stepPlayerPhysics, distance, clamp } from './physics.js';
+import { PlanisphereMachine } from './planisphere.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -50,6 +51,9 @@ export class GameEngine {
     this.input = new InputManager(canvas);
     this.walls = [];
     this.solids = [];
+    this.machines = [];
+    this.engagedMachine = null;
+    this.lastDialHitZones = null;
 
     this.resizeCanvas();
     this._boundResize = () => this.resizeCanvas();
@@ -142,13 +146,114 @@ export class GameEngine {
     if (this.state === GAME_STATES.PLAYING) {
       const move = this.input.getMovementVector();
       this.player.applyMoveInput(move.x, move.y, dt);
-      stepPlayerPhysics(this.player, this.world, this.walls, this.solids, dt);
+      stepPlayerPhysics(this.player, this.world, this.walls, [...this.solids, ...this.machines], dt);
+
+      this.updateMachines(dt);
+      this.handleMachineInputs();
+
       this.updateCamera(this.player.x, this.player.y, dt);
     } else if (this.camera.shakeTime > 0) {
       this.camera.shakeTime = Math.max(0, this.camera.shakeTime - dt);
     }
 
     this.input.endFrame();
+  }
+
+  isMachineUnlocked(machine) {
+    if (!machine.requiredMachineIds || machine.requiredMachineIds.length === 0) return true;
+    return machine.requiredMachineIds.every((reqId) => {
+      const req = this.machines.find((m) => m.id === reqId);
+      return req && req.activated;
+    });
+  }
+
+  updateMachines(dt) {
+    let nearest = null;
+    let nearestDist = Infinity;
+    for (const m of this.machines) {
+      m.update(dt);
+      const d = distance(this.player.x, this.player.y, m.x, m.y);
+      if (d <= m.interactRadius && d < nearestDist) {
+        nearest = m;
+        nearestDist = d;
+      }
+    }
+    this.engagedMachine = nearest;
+  }
+
+  handleMachineInputs() {
+    const click = this.input.consumeClick();
+    if (click && this.engagedMachine && this.lastDialHitZones) {
+      const hz = this.lastDialHitZones;
+      if (distance(click.x, click.y, hz.rotateCCW.x, hz.rotateCCW.y) <= hz.rotateCCW.r + 4) {
+        this.engagedMachine.rotateSelected(-1, this.machines);
+        return;
+      }
+      if (distance(click.x, click.y, hz.rotateCW.x, hz.rotateCW.y) <= hz.rotateCW.r + 4) {
+        this.engagedMachine.rotateSelected(1, this.machines);
+        return;
+      }
+      if (distance(click.x, click.y, hz.center.x, hz.center.y) <= hz.center.r + 4) {
+        this.tryActivateMachine(this.engagedMachine);
+        return;
+      }
+      const distFromCenter = distance(click.x, click.y, hz.center.x, hz.center.y);
+      for (const rZone of hz.rings) {
+        if (distFromCenter >= rZone.rInner && distFromCenter <= rZone.rOuter) {
+          this.engagedMachine.selectRing(rZone.ringIndex);
+          return;
+        }
+      }
+    }
+
+    // Also allow clicking directly onto a machine in world coordinates when in range
+    if (click) {
+      const wx = click.x + this.camera.x;
+      const wy = click.y + this.camera.y;
+      for (const m of this.machines) {
+        if (distance(wx, wy, m.x, m.y) <= m.solidRadius + 16 && m.isPlayerInRange(this.player)) {
+          this.engagedMachine = m;
+          m.cycleRing();
+          return;
+        }
+      }
+    }
+
+    if (!this.engagedMachine) return;
+    if (!this.isMachineUnlocked(this.engagedMachine)) return;
+
+    if (this.input.wasPressed('KeyQ')) {
+      this.engagedMachine.rotateSelected(-1, this.machines);
+    }
+    if (this.input.wasPressed('KeyR')) {
+      this.engagedMachine.rotateSelected(1, this.machines);
+    }
+    if (this.input.wasPressed('Digit1')) this.engagedMachine.selectRing(0);
+    if (this.input.wasPressed('Digit2')) this.engagedMachine.selectRing(1);
+    if (this.input.wasPressed('Digit3')) this.engagedMachine.selectRing(2);
+    if (this.input.wasPressed('Digit4')) this.engagedMachine.selectRing(3);
+
+    if (this.input.wasPressed('KeyE')) {
+      if (this.engagedMachine.isAllAligned()) {
+        this.tryActivateMachine(this.engagedMachine);
+      } else {
+        this.engagedMachine.cycleRing();
+      }
+    }
+  }
+
+  tryActivateMachine(machine) {
+    if (!machine || machine.activated) return false;
+    if (!this.isMachineUnlocked(machine) || !machine.isAllAligned()) {
+      machine.errorFlash = 1;
+      return false;
+    }
+    machine.activated = true;
+    machine.activationPulse = 1;
+    if (machine.timedDuration > 0) {
+      machine.activeTimer = machine.timedDuration;
+    }
+    return true;
   }
 
   render() {
@@ -175,6 +280,7 @@ export class GameEngine {
     ctx.restore();
 
     this.renderAtmosphereOverlay(ctx);
+    this.renderScreenOverlays(ctx);
     ctx.restore();
   }
 
@@ -233,7 +339,34 @@ export class GameEngine {
     ctx.arc(this.world.width / 2, this.world.height / 2, 42, 0, Math.PI * 2);
     ctx.fill();
 
+    for (const m of this.machines) {
+      const isFocused = m === this.engagedMachine;
+      const inRange = m.isPlayerInRange(this.player);
+      const unlocked = this.isMachineUnlocked(m);
+      m.render(ctx, this.elapsedTime, isFocused, inRange, unlocked);
+    }
+
     this.player.render(ctx, this.elapsedTime);
+  }
+
+  renderScreenOverlays(ctx) {
+    if (this.state === GAME_STATES.PLAYING && this.engagedMachine && !this.engagedMachine.activated) {
+      const sx = clamp(this.engagedMachine.x - this.camera.x, 165, LOGICAL_WIDTH - 165);
+      let sy = this.engagedMachine.y - this.camera.y - 165;
+      if (sy < 175) {
+        sy = clamp(this.engagedMachine.y - this.camera.y + 175, 175, LOGICAL_HEIGHT - 165);
+      }
+      const batteryB = this.battery ? this.battery.planisphere : 100;
+      this.lastDialHitZones = this.engagedMachine.renderDialOverlay(
+        ctx,
+        sx,
+        sy,
+        batteryB,
+        this.isMachineUnlocked(this.engagedMachine)
+      );
+    } else {
+      this.lastDialHitZones = null;
+    }
   }
 
   renderAtmosphereOverlay(ctx) {
