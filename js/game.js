@@ -11,6 +11,7 @@ import { PlanisphereMachine } from './planisphere.js';
 import { ConstellationManager } from './constellation.js';
 import { DualBatterySystem } from './battery.js';
 import { ObstacleManager } from './obstacles.js';
+import { CollectibleManager, SkyPortal, SCORE_VALUES } from './collectibles.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -54,6 +55,14 @@ export class GameEngine {
     this.input = new InputManager(canvas);
     this.battery = new DualBatterySystem();
     this.obstacles = new ObstacleManager();
+    this.collectibles = new CollectibleManager();
+    this.portal = null;
+    this.score = 0;
+    this.levelTime = 0;
+    this.levelBonusAwarded = false;
+    this.scoredConstellations = new Set();
+    this.portalScored = false;
+    this.lastLevelSummary = null;
     this.walls = [];
     this.solids = [];
     this.machines = [];
@@ -150,6 +159,7 @@ export class GameEngine {
     }
 
     if (this.state === GAME_STATES.PLAYING) {
+      this.levelTime += dt;
       const move = this.input.getMovementVector();
 
       if (this.input.wasPressed('Space')) {
@@ -174,8 +184,15 @@ export class GameEngine {
         this.handleHazardHit(hazardHit);
       }
 
+      const newlyCollected = this.collectibles.update(this.player);
+      for (const item of newlyCollected) {
+        this.onItemCollected(item);
+      }
+
       this.updateMachines(dt);
       this.handleMachineInputs();
+      this.updatePortal(dt);
+      this.checkBatteryBDepletion();
 
       this.updateCamera(this.player.x, this.player.y, dt);
     } else if (this.camera.shakeTime > 0) {
@@ -212,8 +229,117 @@ export class GameEngine {
     }
   }
 
-  onConstellationRevealed(_constellation) {
-    // Hooked by scoring, particles, and audio systems
+  onConstellationRevealed(constellation) {
+    if (!this.scoredConstellations.has(constellation.id)) {
+      this.scoredConstellations.add(constellation.id);
+      this.score += SCORE_VALUES.CONSTELLATION;
+    }
+  }
+
+  onItemCollected(item) {
+    if (item.energyA > 0) this.battery.restoreMovement(item.energyA);
+    if (item.energyB > 0) this.battery.restorePlanisphere(item.energyB);
+
+    if (item.type === 'crystal') {
+      this.score += SCORE_VALUES.CRYSTAL;
+    } else if (item.type === 'fragment') {
+      this.score += SCORE_VALUES.STAR_FRAGMENT;
+    } else if (item.type === 'bonus_piece') {
+      this.score += SCORE_VALUES.BONUS_PIECE;
+    }
+  }
+
+  updatePortal(dt) {
+    if (!this.portal) return;
+    const allDone = this.constellations.areAllRevealed();
+    if (allDone && !this.portal.active) {
+      this.portal.activate();
+      if (!this.portalScored) {
+        this.portalScored = true;
+        this.score += SCORE_VALUES.PORTAL_ACTIVATE;
+      }
+      this.onPortalActivated();
+    } else if (!allDone && this.portal.active) {
+      this.portal.deactivate();
+    }
+
+    this.portal.update(dt);
+
+    if (this.portal.isPlayerInside(this.player)) {
+      this.completeCurrentLevel();
+    }
+  }
+
+  onPortalActivated() {
+    // Hooked by audio & particles
+  }
+
+  checkBatteryBDepletion() {
+    if (this.state !== GAME_STATES.PLAYING) return;
+    const remainingMachines = this.machines.filter((m) => !m.activated && m.energyCost > 0);
+    if (remainingMachines.length === 0) return;
+
+    const minCost = Math.min(...remainingMachines.map((m) => m.energyCost));
+    if (
+      this.battery.planisphere < minCost &&
+      !this.collectibles.hasUncollectedPlanisphereEnergy()
+    ) {
+      this.triggerGameOver('Planisphere Battery B Depleted — No energy crystals remain to power the wheels.');
+    }
+  }
+
+  completeCurrentLevel() {
+    if (this.levelBonusAwarded) return;
+    this.levelBonusAwarded = true;
+
+    const baseComplete = SCORE_VALUES.LEVEL_COMPLETE;
+    const noDamageBonus = this.player.damageTakenCount === 0 ? SCORE_VALUES.NO_DAMAGE : 0;
+    const energyBonus = Math.round(this.battery.getTotalRemainingPercent() * 3);
+    const parTime = (this.currentLevelConfig && this.currentLevelConfig.parTime) || 90;
+    const efficiencyBonus = this.levelTime <= parTime
+      ? Math.round((parTime - this.levelTime) * 4)
+      : 0;
+
+    this.score = Math.max(
+      0,
+      this.score + baseComplete + noDamageBonus + energyBonus + efficiencyBonus
+    );
+
+    const stars = this.computeStarsEarned();
+    this.lastLevelSummary = {
+      levelNumber: (this.currentLevelIndex ?? 0) + 1,
+      levelTitle: (this.currentLevelConfig && this.currentLevelConfig.title) || 'Workshop',
+      score: this.score,
+      stars,
+      constellationsRevealed: this.constellations.getRevealedCount(),
+      constellationsTotal: this.constellations.getTotalCount(),
+      collectibles: this.collectibles.getCollectedStats(),
+      noDamage: this.player.damageTakenCount === 0,
+      energyBonus,
+      efficiencyBonus,
+      timeSeconds: Math.round(this.levelTime),
+    };
+
+    if (this.currentLevelIndex === 9) {
+      this.state = GAME_STATES.VICTORY;
+    } else {
+      this.state = GAME_STATES.LEVEL_COMPLETE;
+    }
+    this.onLevelCompleted(this.lastLevelSummary);
+  }
+
+  computeStarsEarned() {
+    const thresholds = (this.currentLevelConfig && this.currentLevelConfig.starThresholds) || {
+      two: 2000,
+      three: 2800,
+    };
+    if (this.score >= thresholds.three && this.player.damageTakenCount <= 1) return 3;
+    if (this.score >= thresholds.two && this.player.damageTakenCount <= 3) return 2;
+    return 1;
+  }
+
+  onLevelCompleted(_summary) {
+    // Hooked by progression storage & audio
   }
 
   handleMachineInputs() {
@@ -302,6 +428,7 @@ export class GameEngine {
       (hit.ny || 0) * knockSpeed
     );
     if (damaged) {
+      this.score = Math.max(0, this.score - SCORE_VALUES.DAMAGE_PENALTY);
       this.triggerScreenShake(7, 0.22);
       this.onPlayerDamaged();
     }
@@ -415,6 +542,8 @@ export class GameEngine {
   renderWorld(ctx) {
     this.obstacles.renderFloorLayer(ctx);
     this.constellations.render(ctx, this.elapsedTime, this.portal || null);
+    if (this.portal) this.portal.render(ctx, this.elapsedTime);
+    this.collectibles.render(ctx, this.elapsedTime);
 
     for (const m of this.machines) {
       const isFocused = m === this.engagedMachine;
