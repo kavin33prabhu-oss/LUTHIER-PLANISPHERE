@@ -446,8 +446,11 @@ export class GameEngine {
     return 1;
   }
 
-  onLevelCompleted(_summary) {
+  onLevelCompleted(summary) {
     if (this.audio) this.audio.playLevelComplete();
+    if (this.storage && summary) {
+      this.storage.recordLevelCompletion(summary, LEVELS.length);
+    }
   }
 
   handleMachineInputs() {

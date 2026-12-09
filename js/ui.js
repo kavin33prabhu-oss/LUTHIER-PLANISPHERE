@@ -365,17 +365,32 @@ export class GameUI {
       </div>
     `;
 
+    const saveAudio = () => {
+      if (audio && this.engine.storage) {
+        this.engine.storage.saveSettings({
+          masterVolume: audio.masterVolume,
+          musicVolume: audio.musicVolume,
+          sfxVolume: audio.sfxVolume,
+          muted: audio.muted,
+        });
+      }
+    };
+
     this.overlayEl.querySelector('#set-master').oninput = (e) => {
       if (audio) audio.setMasterVolume(Number(e.target.value) / 100);
+      saveAudio();
     };
     this.overlayEl.querySelector('#set-music').oninput = (e) => {
       if (audio) audio.setMusicVolume(Number(e.target.value) / 100);
+      saveAudio();
     };
     this.overlayEl.querySelector('#set-sfx').oninput = (e) => {
       if (audio) audio.setSfxVolume(Number(e.target.value) / 100);
+      saveAudio();
     };
     this.overlayEl.querySelector('#set-mute').onclick = () => {
       if (audio) audio.toggleMute();
+      saveAudio();
       this.forceRefresh();
     };
     const resetBtn = this.overlayEl.querySelector('#set-reset');

@@ -7,6 +7,7 @@ import { GameEngine } from './game.js';
 import { GameUI } from './ui.js';
 import { AudioEngine } from './audio.js';
 import { ParticleSystem } from './particles.js';
+import { StorageManager } from './storage.js';
 
 let engine = null;
 
@@ -19,7 +20,9 @@ function bootstrap() {
   }
 
   engine = new GameEngine(canvas);
+  engine.storage = new StorageManager();
   engine.audio = new AudioEngine();
+  engine.audio.applySettings(engine.storage.loadSettings());
   engine.particles = new ParticleSystem();
   if (uiRoot) {
     engine.ui = new GameUI(uiRoot, engine);
