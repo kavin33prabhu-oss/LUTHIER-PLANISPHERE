@@ -10,6 +10,7 @@ import { stepPlayerPhysics, distance, clamp } from './physics.js';
 import { PlanisphereMachine } from './planisphere.js';
 import { ConstellationManager } from './constellation.js';
 import { DualBatterySystem } from './battery.js';
+import { ObstacleManager } from './obstacles.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -52,6 +53,7 @@ export class GameEngine {
     this.player = new Player(LOGICAL_WIDTH * 0.25, LOGICAL_HEIGHT * 0.5);
     this.input = new InputManager(canvas);
     this.battery = new DualBatterySystem();
+    this.obstacles = new ObstacleManager();
     this.walls = [];
     this.solids = [];
     this.machines = [];
@@ -159,7 +161,18 @@ export class GameEngine {
 
       this.player.applyMoveInput(move.x, move.y, dt);
       this.battery.update(dt, this.player.isDashing);
-      stepPlayerPhysics(this.player, this.world, this.walls, [...this.solids, ...this.machines], dt);
+      stepPlayerPhysics(
+        this.player,
+        this.world,
+        this.obstacles.walls,
+        [...this.solids, ...this.machines],
+        dt
+      );
+
+      const hazardHit = this.obstacles.update(this.elapsedTime, this.player);
+      if (hazardHit) {
+        this.handleHazardHit(hazardHit);
+      }
 
       this.updateMachines(dt);
       this.handleMachineInputs();
@@ -268,6 +281,43 @@ export class GameEngine {
     // Hooked by particles & audio
   }
 
+  handleHazardHit(hit) {
+    if (hit.type === 'abyss') {
+      const damaged = this.player.takeDamage(hit.damage, 0, 0);
+      this.player.x = this.player.lastSafeX;
+      this.player.y = this.player.lastSafeY;
+      this.player.vx = 0;
+      this.player.vy = 0;
+      if (damaged) {
+        this.triggerScreenShake(7, 0.25);
+        this.onPlayerDamaged();
+      }
+      return;
+    }
+
+    const knockSpeed = 320;
+    const damaged = this.player.takeDamage(
+      hit.damage,
+      (hit.nx || 0) * knockSpeed,
+      (hit.ny || 0) * knockSpeed
+    );
+    if (damaged) {
+      this.triggerScreenShake(7, 0.22);
+      this.onPlayerDamaged();
+    }
+  }
+
+  onPlayerDamaged() {
+    if (this.player.hp <= 0) {
+      this.triggerGameOver('Resonance Shattered — Your health reached zero.');
+    }
+  }
+
+  triggerGameOver(reason = 'Workshop Resonance Lost.') {
+    this.gameOverReason = reason;
+    this.state = GAME_STATES.GAME_OVER;
+  }
+
   tryActivateMachine(machine) {
     if (!machine || machine.activated) return false;
     if (!this.isMachineUnlocked(machine) || !machine.isAllAligned()) {
@@ -363,6 +413,7 @@ export class GameEngine {
   }
 
   renderWorld(ctx) {
+    this.obstacles.renderFloorLayer(ctx);
     this.constellations.render(ctx, this.elapsedTime, this.portal || null);
 
     for (const m of this.machines) {
@@ -372,6 +423,7 @@ export class GameEngine {
       m.render(ctx, this.elapsedTime, isFocused, inRange, unlocked);
     }
 
+    this.obstacles.renderTopLayer(ctx, this.elapsedTime);
     this.player.render(ctx, this.elapsedTime);
   }
 
