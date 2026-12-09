@@ -359,4 +359,243 @@ export const LEVELS = [
     platforms: [],
     abyssZones: [],
   },
+
+  // LEVEL 5 – Celestial Rotation (Medium)
+  {
+    number: 5,
+    title: 'Celestial Rotation',
+    difficulty: 'Medium',
+    objectiveText: 'Ride moving soundboard platforms, reveal 3 constellations (watch the timed anchor!), and enter the central portal.',
+    worldWidth: 1500,
+    worldHeight: 880,
+    parTime: 120,
+    starThresholds: { two: 3100, three: 4300 },
+    playerStart: { x: 750, y: 740 },
+    battery: {
+      movement: 100,
+      planisphere: 30,
+      movementRegenRate: 13,
+    },
+    floorHints: [
+      { x: 750, y: 660, text: 'Ride moving platforms across the Acoustic Abyss!' },
+      { x: 750, y: 245, text: 'Timed Wheel (45s): Activate West & East before or right after!' },
+    ],
+    walls: [
+      { x: 640, y: 370, w: 40, h: 140 },
+      { x: 820, y: 370, w: 40, h: 140 },
+    ],
+    abyssZones: [
+      // Left chasm separating center island from west island
+      { x: 380, y: 120, w: 170, h: 640 },
+      // Right chasm separating center island from east island
+      { x: 950, y: 120, w: 170, h: 640 },
+    ],
+    platforms: [
+      { x: 405, y: 210, w: 120, h: 96, moveX: 0, moveY: 110, speed: 1.15, phase: 0 },
+      { x: 405, y: 540, w: 120, h: 96, moveX: 0, moveY: -100, speed: 1.25, phase: 1.2 },
+      { x: 975, y: 210, w: 120, h: 96, moveX: 0, moveY: 110, speed: 1.2, phase: 0.7 },
+      { x: 975, y: 540, w: 120, h: 96, moveX: 0, moveY: -100, speed: 1.1, phase: 2.1 },
+    ],
+    machines: [
+      {
+        id: 'm5_west',
+        name: 'West Lyra Tri-Wheel',
+        x: 190,
+        y: 440,
+        energyCost: 25,
+        constellationId: 'c5_lyra',
+        rings: [
+          { label: 'Outer', slots: ['lyra', 'cygnus', 'orion', 'vela', 'draco', 'aquila'], startIndex: 3, targetSymbol: 'lyra' },
+          { label: 'Middle', slots: ['orion', 'vela', 'draco', 'aquila', 'lyra', 'cygnus'], startIndex: 0, targetSymbol: 'aquila', coupled: [{ ringIndex: 2, delta: 1 }] },
+          { label: 'Inner', slots: ['cygnus', 'orion', 'vela', 'lyra', 'aquila', 'draco'], startIndex: 2, targetSymbol: 'vela' },
+        ],
+      },
+      {
+        id: 'm5_east',
+        name: 'East Cassiopeia Wheel',
+        x: 1310,
+        y: 440,
+        energyCost: 25,
+        constellationId: 'c5_cass',
+        rings: [
+          { label: 'Outer', slots: ['cassiopeia', 'lyra', 'cygnus', 'orion', 'vela', 'draco'], startIndex: 4, targetSymbol: 'cassiopeia', coupled: [{ ringIndex: 1, delta: 1 }] },
+          { label: 'Middle', slots: ['draco', 'cassiopeia', 'aquila', 'lyra', 'orion', 'vela'], startIndex: 2, targetSymbol: 'lyra' },
+          { label: 'Inner', slots: ['vela', 'orion', 'cygnus', 'cassiopeia', 'draco', 'aquila'], startIndex: 0, targetSymbol: 'cygnus' },
+        ],
+      },
+      {
+        id: 'm5_north',
+        name: 'North Timed Resonator',
+        x: 750,
+        y: 165,
+        energyCost: 20,
+        timedDuration: 45,
+        constellationId: 'c5_orion',
+        rings: [
+          { label: 'Outer', slots: ['orion', 'lyra', 'cygnus', 'vela', 'draco', 'aquila'], startIndex: 3, targetSymbol: 'orion' },
+          { label: 'Inner', slots: ['aquila', 'draco', 'vela', 'orion', 'cygnus', 'lyra'], startIndex: 1, targetSymbol: 'draco' },
+        ],
+      },
+    ],
+    constellations: [
+      { id: 'c5_lyra', patternKey: 'lyra', machineIds: ['m5_west'], x: 190, y: 200 },
+      { id: 'c5_cass', patternKey: 'cassiopeia', machineIds: ['m5_east'], x: 1310, y: 200 },
+      { id: 'c5_orion', patternKey: 'orion', machineIds: ['m5_north'], x: 750, y: 280 },
+    ],
+    portal: { x: 750, y: 440 },
+    collectibles: [
+      { type: 'crystal', x: 190, y: 660 },
+      { type: 'crystal', x: 1310, y: 660 },
+      { type: 'crystal', x: 750, y: 585 },
+      { type: 'fragment', x: 190, y: 90 },
+      { type: 'bonus_piece', x: 1310, y: 90 },
+    ],
+    tensionStrings: [
+      { x1: 600, y1: 270, x2: 600, y2: 610, cycleOn: 1.5, cycleOff: 1.7, phase: 0 },
+      { x1: 900, y1: 270, x2: 900, y2: 610, cycleOn: 1.5, cycleOff: 1.7, phase: 0.9 },
+    ],
+    rotors: [
+      { cx: 190, cy: 560, length: 70, angularSpeed: 1.35, blades: 2, phase: 0 },
+      { cx: 1310, cy: 560, length: 70, angularSpeed: -1.35, blades: 2, phase: 1.0 },
+    ],
+  },
+
+  // LEVEL 6 – Echoes of the Fretboard (Medium–Hard)
+  {
+    number: 6,
+    title: 'Echoes of the Fretboard',
+    difficulty: 'Medium–Hard',
+    objectiveText: 'Synchronize and activate the 3 machines in order (Alpha → Beta → Gamma) while conserving Battery B.',
+    worldWidth: 1440,
+    worldHeight: 840,
+    parTime: 125,
+    starThresholds: { two: 3300, three: 4500 },
+    playerStart: { x: 140, y: 420 },
+    battery: {
+      movement: 100,
+      planisphere: 15,
+      movementRegenRate: 12,
+    },
+    floorHints: [
+      { x: 360, y: 315, text: '1. Activate Alpha (Syncs Beta)' },
+      { x: 720, y: 575, text: '2. Activate Beta (Syncs Gamma)' },
+      { x: 1080, y: 315, text: '3. Activate Gamma → Open Portal' },
+    ],
+    walls: [
+      { x: 520, y: 80, w: 40, h: 250 },
+      { x: 520, y: 510, w: 40, h: 250 },
+      { x: 880, y: 80, w: 40, h: 250 },
+      { x: 880, y: 510, w: 40, h: 250 },
+    ],
+    machines: [
+      {
+        id: 'm6_alpha',
+        name: 'Alpha Resonator (1st)',
+        x: 340,
+        y: 220,
+        energyCost: 25,
+        constellationId: 'c6_cygnus',
+        rings: [
+          {
+            label: 'Sync Outer',
+            slots: ['cygnus', 'lyra', 'orion', 'vela', 'draco', 'aquila'],
+            startIndex: 4,
+            targetSymbol: 'cygnus',
+            syncToMachines: [{ machineId: 'm6_beta', ringIndex: 0, delta: 1 }],
+          },
+          {
+            label: 'Inner Fret',
+            slots: ['vela', 'orion', 'cygnus', 'lyra', 'aquila', 'draco'],
+            startIndex: 2,
+            targetSymbol: 'lyra',
+          },
+        ],
+      },
+      {
+        id: 'm6_beta',
+        name: 'Beta Resonator (2nd)',
+        x: 720,
+        y: 620,
+        energyCost: 25,
+        requiredMachineIds: ['m6_alpha'],
+        constellationId: 'c6_draco',
+        rings: [
+          {
+            label: 'Sync Outer',
+            slots: ['draco', 'aquila', 'cassiopeia', 'lyra', 'orion', 'vela'],
+            startIndex: 2,
+            targetSymbol: 'draco',
+            syncToMachines: [{ machineId: 'm6_gamma', ringIndex: 0, delta: -1 }],
+          },
+          {
+            label: 'Middle Fret',
+            slots: ['lyra', 'cygnus', 'orion', 'vela', 'draco', 'aquila'],
+            startIndex: 5,
+            targetSymbol: 'orion',
+            coupled: [{ ringIndex: 2, delta: 1 }],
+          },
+          {
+            label: 'Inner Fret',
+            slots: ['aquila', 'draco', 'vela', 'orion', 'cygnus', 'lyra'],
+            startIndex: 1,
+            targetSymbol: 'aquila',
+          },
+        ],
+      },
+      {
+        id: 'm6_gamma',
+        name: 'Gamma Resonator (3rd)',
+        x: 1080,
+        y: 220,
+        energyCost: 25,
+        requiredMachineIds: ['m6_beta'],
+        constellationId: 'c6_aquila',
+        rings: [
+          {
+            label: 'Sync Outer',
+            slots: ['aquila', 'cygnus', 'orion', 'vela', 'draco', 'lyra'],
+            startIndex: 3,
+            targetSymbol: 'aquila',
+          },
+          {
+            label: 'Middle Fret',
+            slots: ['cassiopeia', 'lyra', 'draco', 'aquila', 'vela', 'orion'],
+            startIndex: 4,
+            targetSymbol: 'cassiopeia',
+            coupled: [{ ringIndex: 2, delta: 1 }],
+          },
+          {
+            label: 'Core Fret',
+            slots: ['orion', 'vela', 'lyra', 'cygnus', 'draco', 'aquila'],
+            startIndex: 0,
+            targetSymbol: 'vela',
+          },
+        ],
+      },
+    ],
+    constellations: [
+      { id: 'c6_cygnus', patternKey: 'cygnus', machineIds: ['m6_alpha'], x: 340, y: 630 },
+      { id: 'c6_draco', patternKey: 'draco', machineIds: ['m6_beta'], x: 720, y: 200 },
+      { id: 'c6_aquila', patternKey: 'aquila', machineIds: ['m6_gamma'], x: 1080, y: 630 },
+    ],
+    portal: { x: 1310, y: 420 },
+    collectibles: [
+      { type: 'crystal', x: 200, y: 150 },
+      { type: 'crystal', x: 720, y: 420 },
+      { type: 'crystal', x: 1240, y: 150 },
+      { type: 'fragment', x: 200, y: 690 },
+      { type: 'bonus_piece', x: 1240, y: 690 },
+    ],
+    tensionStrings: [
+      { x1: 540, y1: 340, x2: 540, y2: 500, cycleOn: 1.2, cycleOff: 1.3, phase: 0 },
+      { x1: 900, y1: 340, x2: 900, y2: 500, cycleOn: 1.2, cycleOff: 1.3, phase: 0.7 },
+      { x1: 600, y1: 350, x2: 840, y2: 350, moveX: 0, moveY: 95, speed: 2.1, phase: 0 },
+    ],
+    rotors: [
+      { cx: 340, cy: 420, length: 92, angularSpeed: 1.65, blades: 2, phase: 0 },
+      { cx: 1080, cy: 420, length: 92, angularSpeed: -1.65, blades: 2, phase: 1.1 },
+    ],
+    platforms: [],
+    abyssZones: [],
+  },
 ];
