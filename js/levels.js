@@ -752,7 +752,7 @@ export const LEVELS = [
         name: 'NW Orion 4-Wheel',
         x: 240,
         y: 200,
-        energyCost: 25,
+        energyCost: 15,
         timedDuration: 75,
         constellationId: 'c8_orion',
         rings: [
@@ -767,7 +767,7 @@ export const LEVELS = [
         name: 'NE Draco 4-Wheel',
         x: 1440,
         y: 200,
-        energyCost: 25,
+        energyCost: 15,
         timedDuration: 75,
         constellationId: 'c8_draco',
         rings: [
@@ -878,7 +878,7 @@ export const LEVELS = [
         name: 'Stabilizer I (SW)',
         x: 210,
         y: 820,
-        energyCost: 25,
+        energyCost: 20,
         constellationId: 'c9_lyra',
         rings: [
           { label: 'Outer', slots: ['lyra', 'cygnus', 'orion', 'vela', 'draco', 'aquila'], startIndex: 3, targetSymbol: 'lyra', syncToMachines: [{ machineId: 'm9_2', ringIndex: 0, delta: 1 }] },
@@ -891,7 +891,7 @@ export const LEVELS = [
         name: 'Stabilizer II (NW)',
         x: 210,
         y: 230,
-        energyCost: 25,
+        energyCost: 20,
         requiredMachineIds: ['m9_1'],
         constellationId: 'c9_cygnus',
         rings: [
@@ -905,7 +905,7 @@ export const LEVELS = [
         name: 'Stabilizer III (NE)',
         x: 1550,
         y: 230,
-        energyCost: 25,
+        energyCost: 20,
         requiredMachineIds: ['m9_2'],
         constellationId: 'c9_vela',
         rings: [
@@ -919,7 +919,7 @@ export const LEVELS = [
         name: 'Harmonic Lock IV (SE)',
         x: 1550,
         y: 820,
-        energyCost: 25,
+        energyCost: 20,
         timedDuration: 85,
         requiredMachineIds: ['m9_3'],
         constellationId: 'c9_draco',
@@ -1005,7 +1005,7 @@ export const LEVELS = [
         name: 'West Wing — Lyra Nexus',
         x: 200,
         y: 560,
-        energyCost: 25,
+        energyCost: 20,
         constellationId: 'c10_lyra',
         rings: [
           { label: 'Ring 1', slots: ['lyra', 'cygnus', 'orion', 'vela', 'draco', 'aquila', 'cassiopeia', 'polaris'], startIndex: 4, targetSymbol: 'lyra', coupled: [{ ringIndex: 1, delta: 1 }] },
@@ -1018,7 +1018,7 @@ export const LEVELS = [
         name: 'East Wing — Cygnus Nexus',
         x: 1660,
         y: 560,
-        energyCost: 25,
+        energyCost: 20,
         constellationId: 'c10_cygnus',
         rings: [
           { label: 'Ring 1', slots: ['cygnus', 'orion', 'vela', 'draco', 'aquila', 'cassiopeia', 'polaris', 'lyra'], startIndex: 5, targetSymbol: 'cygnus' },
@@ -1031,7 +1031,7 @@ export const LEVELS = [
         name: 'South Wing — Orion Nexus',
         x: 930,
         y: 790,
-        energyCost: 25,
+        energyCost: 20,
         constellationId: 'c10_orion',
         rings: [
           { label: 'Ring 1', slots: ['orion', 'vela', 'draco', 'aquila', 'cassiopeia', 'polaris', 'lyra', 'cygnus'], startIndex: 3, targetSymbol: 'orion', syncToMachines: [{ machineId: 'm10_grand', ringIndex: 0, delta: 1 }] },

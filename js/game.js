@@ -60,7 +60,7 @@ export class GameEngine {
     this.portal = null;
     this.score = 0;
     this.levelTime = 0;
-    this.collapseRemaining = cfg.collapseTime || 0;
+    this.collapseRemaining = 0;
     this.levelBonusAwarded = false;
     this.scoredConstellations = new Set();
     this.portalScored = false;
