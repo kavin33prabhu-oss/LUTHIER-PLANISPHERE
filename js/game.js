@@ -211,9 +211,18 @@ export class GameEngine {
   update(dt) {
     if (this.input.wasPressed('Escape')) {
       if (this.state === GAME_STATES.PLAYING) {
+        if (this.ui) this.ui.subView = 'main';
         this.state = GAME_STATES.PAUSED;
       } else if (this.state === GAME_STATES.PAUSED) {
-        this.state = GAME_STATES.PLAYING;
+        if (this.ui && this.ui.subView !== 'main') {
+          this.ui.subView = 'main';
+          this.ui.forceRefresh();
+        } else {
+          this.state = GAME_STATES.PLAYING;
+        }
+      } else if (this.state === GAME_STATES.MENU && this.ui && this.ui.subView !== 'main') {
+        this.ui.subView = 'main';
+        this.ui.forceRefresh();
       }
     }
 
@@ -481,14 +490,19 @@ export class GameEngine {
       }
     }
 
-    // Also allow clicking directly onto a machine in world coordinates when in range
+    // Also allow clicking directly onto a machine in world coordinates
     if (click) {
       const wx = click.x + this.camera.x;
       const wy = click.y + this.camera.y;
       for (const m of this.machines) {
-        if (distance(wx, wy, m.x, m.y) <= m.solidRadius + 16 && m.isPlayerInRange(this.player)) {
-          this.engagedMachine = m;
-          m.cycleRing();
+        if (distance(wx, wy, m.x, m.y) <= m.solidRadius + 22) {
+          if (m.isPlayerInRange(this.player)) {
+            this.engagedMachine = m;
+            m.cycleRing();
+            if (this.audio) this.audio.playRotate(false);
+          } else if (this.particles) {
+            this.particles.spawnPopup(m.x, m.y - 38, 'Move closer to tune', '#f4c55b');
+          }
           return;
         }
       }
@@ -675,6 +689,10 @@ export class GameEngine {
   }
 
   renderWorld(ctx) {
+    if (this.state === GAME_STATES.MENU) {
+      this._renderMenuBackdropAstrolabe(ctx);
+      return;
+    }
     this.obstacles.renderFloorLayer(ctx);
 
     // Render inlaid floor tutorial/hint plaques
@@ -703,6 +721,26 @@ export class GameEngine {
     if (this.particles) {
       this.particles.renderWorld(ctx);
     }
+  }
+
+  _renderMenuBackdropAstrolabe(ctx) {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = LOGICAL_HEIGHT / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    [110, 180, 260, 340].forEach((r, idx) => {
+      ctx.save();
+      ctx.rotate(this.elapsedTime * (idx % 2 === 0 ? 0.12 : -0.09));
+      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(56, 242, 255, 0.2)' : 'rgba(244, 197, 91, 0.18)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
   }
 
   renderScreenOverlays(ctx) {

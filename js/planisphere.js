@@ -514,7 +514,11 @@ export class PlanisphereMachine {
     // Bottom prompt line
     ctx.textBaseline = 'alphabetic';
     ctx.font = '600 11px "Segoe UI", sans-serif';
-    let prompt = '[Q/R] Rotate  •  [E] Next Ring';
+    const selRing = this.rings[this.selectedRing];
+    const hasCoupling = selRing && (selRing.coupled.length > 0 || selRing.syncToMachines.length > 0);
+    let prompt = hasCoupling
+      ? '[Q/R] Rotate (Coupled Ring!)  •  [E] Next Ring'
+      : '[Q/R] Rotate  •  [E] Next Ring  •  [1-4] Select';
     let promptColor = '#b9c9ef';
     if (!isUnlocked) {
       prompt = 'Complete prerequisite machine first';

@@ -254,7 +254,14 @@ export class MovingPlatform {
   }
 
   containsPlayer(player) {
-    return pointInRect(player.x, player.y, this);
+    // Forgiving edge margin so boarding moving soundboard platforms feels smooth
+    const pad = 7;
+    return pointInRect(player.x, player.y, {
+      x: this.x - pad,
+      y: this.y - pad,
+      w: this.w + pad * 2,
+      h: this.h + pad * 2,
+    });
   }
 
   render(ctx) {
@@ -326,14 +333,24 @@ export class ObstacleManager {
       player.x += activePlatform.dx;
       player.y += activePlatform.dy;
       player.onPlatform = true;
-      player.lastSafeX = player.x;
-      player.lastSafeY = player.y;
+      player.lastSafeX = activePlatform.x + activePlatform.w / 2;
+      player.lastSafeY = activePlatform.y + activePlatform.h / 2;
     } else {
       player.onPlatform = false;
       const inAbyss = this.abyssZones.some((z) => pointInRect(player.x, player.y, z));
       if (!inAbyss) {
-        player.lastSafeX = player.x;
-        player.lastSafeY = player.y;
+        const nearAbyss = this.abyssZones.some((z) =>
+          pointInRect(player.x, player.y, {
+            x: z.x - 14,
+            y: z.y - 14,
+            w: z.w + 28,
+            h: z.h + 28,
+          })
+        );
+        if (!nearAbyss) {
+          player.lastSafeX = player.x;
+          player.lastSafeY = player.y;
+        }
       } else if (!player.isDashing) {
         return { type: 'abyss', damage: 25 };
       }

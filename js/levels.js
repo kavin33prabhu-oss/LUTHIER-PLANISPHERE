@@ -428,8 +428,8 @@ export const LEVELS = [
         name: 'North Timed Resonator',
         x: 750,
         y: 165,
-        energyCost: 20,
-        timedDuration: 45,
+        energyCost: 15,
+        timedDuration: 60,
         constellationId: 'c5_orion',
         rings: [
           { label: 'Outer', slots: ['orion', 'lyra', 'cygnus', 'vela', 'draco', 'aquila'], startIndex: 3, targetSymbol: 'orion' },
@@ -920,7 +920,7 @@ export const LEVELS = [
         x: 1550,
         y: 820,
         energyCost: 25,
-        timedDuration: 70,
+        timedDuration: 85,
         requiredMachineIds: ['m9_3'],
         constellationId: 'c9_draco',
         rings: [
