@@ -60,6 +60,7 @@ export class GameEngine {
     this.portal = null;
     this.score = 0;
     this.levelTime = 0;
+    this.collapseRemaining = cfg.collapseTime || 0;
     this.levelBonusAwarded = false;
     this.scoredConstellations = new Set();
     this.portalScored = false;
@@ -166,6 +167,7 @@ export class GameEngine {
     this.lastDialHitZones = null;
     this.score = 0;
     this.levelTime = 0;
+    this.collapseRemaining = cfg.collapseTime || 0;
     this.levelBonusAwarded = false;
     this.scoredConstellations = new Set();
     this.portalScored = false;
@@ -209,6 +211,14 @@ export class GameEngine {
 
     if (this.state === GAME_STATES.PLAYING) {
       this.levelTime += dt;
+      if (this.currentLevelConfig && this.currentLevelConfig.collapseTime > 0) {
+        this.collapseRemaining = Math.max(0, this.collapseRemaining - dt);
+        if (this.collapseRemaining <= 0) {
+          this.triggerGameOver('Harmonic Collapse — The acoustic workshop collapsed before stabilization!');
+          this.input.endFrame();
+          return;
+        }
+      }
       const move = this.input.getMovementVector();
 
       if (this.input.wasPressed('Space')) {
