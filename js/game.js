@@ -167,6 +167,9 @@ export class GameEngine {
     this.machines = (cfg.machines || []).map((m) => new PlanisphereMachine(m));
     this.constellations.load(cfg.constellations || []);
     this.portal = cfg.portal ? new SkyPortal(cfg.portal) : null;
+    if (this.particles) {
+      this.particles.initAmbient(this.world.width, this.world.height, 48);
+    }
 
     this.engagedMachine = null;
     this.lastDialHitZones = null;
@@ -230,10 +233,19 @@ export class GameEngine {
         const dashed = this.player.tryStartDash(move.x, move.y, this.battery);
         if (dashed) {
           this.onPlayerDash();
+        } else if (this.audio) {
+          this.audio.playError();
         }
       }
 
       this.player.applyMoveInput(move.x, move.y, dt);
+      if (Math.hypot(this.player.vx, this.player.vy) > 45 && !this.player.isDashing) {
+        this.player.footstepTimer += dt;
+        if (this.player.footstepTimer >= 0.34) {
+          this.player.footstepTimer = 0;
+          if (this.audio) this.audio.playStep();
+        }
+      }
       this.battery.update(dt, this.player.isDashing);
       stepPlayerPhysics(
         this.player,
@@ -257,6 +269,9 @@ export class GameEngine {
       this.handleMachineInputs();
       this.updatePortal(dt);
       this.checkBatteryBDepletion();
+      if (this.particles) {
+        this.particles.update(dt, this.world.width, this.world.height);
+      }
 
       this.updateCamera(this.player.x, this.player.y, dt);
     } else if (this.camera.shakeTime > 0) {
@@ -293,10 +308,25 @@ export class GameEngine {
     }
   }
 
+  onRingRotated(machine) {
+    const aligned = machine.isRingAligned(machine.selectedRing);
+    if (this.audio) this.audio.playRotate(aligned);
+    if (aligned && this.particles) {
+      this.particles.spawnBurst(machine.x, machine.y, '#38f2ff', 8, 80);
+    }
+  }
+
   onConstellationRevealed(constellation) {
     if (!this.scoredConstellations.has(constellation.id)) {
       this.scoredConstellations.add(constellation.id);
       this.score += SCORE_VALUES.CONSTELLATION;
+      if (this.particles) {
+        this.particles.spawnBurst(constellation.x, constellation.y, '#4effb0', 26, 180);
+        this.particles.spawnRing(constellation.x, constellation.y, '#4effb0', 95);
+        this.particles.spawnPopup(constellation.x, constellation.y - 36, `+${SCORE_VALUES.CONSTELLATION} CONSTELLATION`, '#4effb0');
+        this.particles.triggerFlash('#38f2ff', 0.16);
+      }
+      if (this.audio) this.audio.playConstellationActivate();
     }
   }
 
@@ -304,13 +334,22 @@ export class GameEngine {
     if (item.energyA > 0) this.battery.restoreMovement(item.energyA);
     if (item.energyB > 0) this.battery.restorePlanisphere(item.energyB);
 
-    if (item.type === 'crystal') {
-      this.score += SCORE_VALUES.CRYSTAL;
-    } else if (item.type === 'fragment') {
-      this.score += SCORE_VALUES.STAR_FRAGMENT;
+    let pts = SCORE_VALUES.CRYSTAL;
+    let color = '#38f2ff';
+    if (item.type === 'fragment') {
+      pts = SCORE_VALUES.STAR_FRAGMENT;
+      color = '#f4c55b';
     } else if (item.type === 'bonus_piece') {
-      this.score += SCORE_VALUES.BONUS_PIECE;
+      pts = SCORE_VALUES.BONUS_PIECE;
+      color = '#b48eff';
     }
+    this.score += pts;
+
+    if (this.particles) {
+      this.particles.spawnBurst(item.x, item.y, color, 14, 130);
+      this.particles.spawnPopup(item.x, item.y - 16, `+${pts}`, color);
+    }
+    if (this.audio) this.audio.playCollect(item.type);
   }
 
   updatePortal(dt) {
@@ -335,7 +374,12 @@ export class GameEngine {
   }
 
   onPortalActivated() {
-    // Hooked by audio & particles
+    if (this.audio) this.audio.playPortalOpen();
+    if (this.particles && this.portal) {
+      this.particles.spawnRing(this.portal.x, this.portal.y, '#4effb0', 120);
+      this.particles.spawnBurst(this.portal.x, this.portal.y, '#38f2ff', 28, 190);
+      this.particles.spawnPopup(this.portal.x, this.portal.y - 44, 'PORTAL OPEN!', '#4effb0');
+    }
   }
 
   checkBatteryBDepletion() {
@@ -403,7 +447,7 @@ export class GameEngine {
   }
 
   onLevelCompleted(_summary) {
-    // Hooked by progression storage & audio
+    if (this.audio) this.audio.playLevelComplete();
   }
 
   handleMachineInputs() {
@@ -412,10 +456,12 @@ export class GameEngine {
       const hz = this.lastDialHitZones;
       if (distance(click.x, click.y, hz.rotateCCW.x, hz.rotateCCW.y) <= hz.rotateCCW.r + 4) {
         this.engagedMachine.rotateSelected(-1, this.machines);
+        this.onRingRotated(this.engagedMachine);
         return;
       }
       if (distance(click.x, click.y, hz.rotateCW.x, hz.rotateCW.y) <= hz.rotateCW.r + 4) {
         this.engagedMachine.rotateSelected(1, this.machines);
+        this.onRingRotated(this.engagedMachine);
         return;
       }
       if (distance(click.x, click.y, hz.center.x, hz.center.y) <= hz.center.r + 4) {
@@ -426,6 +472,7 @@ export class GameEngine {
       for (const rZone of hz.rings) {
         if (distFromCenter >= rZone.rInner && distFromCenter <= rZone.rOuter) {
           this.engagedMachine.selectRing(rZone.ringIndex);
+          if (this.audio) this.audio.playRotate(false);
           return;
         }
       }
@@ -449,9 +496,11 @@ export class GameEngine {
 
     if (this.input.wasPressed('KeyQ')) {
       this.engagedMachine.rotateSelected(-1, this.machines);
+      this.onRingRotated(this.engagedMachine);
     }
     if (this.input.wasPressed('KeyR')) {
       this.engagedMachine.rotateSelected(1, this.machines);
+      this.onRingRotated(this.engagedMachine);
     }
     if (this.input.wasPressed('Digit1')) this.engagedMachine.selectRing(0);
     if (this.input.wasPressed('Digit2')) this.engagedMachine.selectRing(1);
@@ -468,7 +517,10 @@ export class GameEngine {
   }
 
   onPlayerDash() {
-    // Hooked by particles & audio
+    if (this.audio) this.audio.playDash();
+    if (this.particles) {
+      this.particles.spawnBurst(this.player.x, this.player.y, '#38f2ff', 10, 110);
+    }
   }
 
   handleHazardHit(hit) {
@@ -499,6 +551,12 @@ export class GameEngine {
   }
 
   onPlayerDamaged() {
+    if (this.audio) this.audio.playDamage();
+    if (this.particles) {
+      this.particles.spawnBurst(this.player.x, this.player.y, '#ff3b7f', 16, 150);
+      this.particles.spawnPopup(this.player.x, this.player.y - 24, `-${SCORE_VALUES.DAMAGE_PENALTY}`, '#ff3b7f');
+      this.particles.triggerFlash('#ff3b7f', 0.28);
+    }
     if (this.player.hp <= 0) {
       this.triggerGameOver('Resonance Shattered — Your health reached zero.');
     }
@@ -507,22 +565,32 @@ export class GameEngine {
   triggerGameOver(reason = 'Workshop Resonance Lost.') {
     this.gameOverReason = reason;
     this.state = GAME_STATES.GAME_OVER;
+    if (this.audio) this.audio.playGameOver();
   }
 
   tryActivateMachine(machine) {
     if (!machine || machine.activated) return false;
     if (!this.isMachineUnlocked(machine) || !machine.isAllAligned()) {
       machine.errorFlash = 1;
+      if (this.audio) this.audio.playError();
       return false;
     }
     if (!this.battery.consumePlanisphere(machine.energyCost)) {
       machine.errorFlash = 1;
+      if (this.audio) this.audio.playError();
+      if (this.particles) {
+        this.particles.spawnPopup(machine.x, machine.y - 42, 'LOW BATTERY B!', '#ff598f');
+      }
       return false;
     }
     machine.activated = true;
     machine.activationPulse = 1;
     if (machine.timedDuration > 0) {
       machine.activeTimer = machine.timedDuration;
+    }
+    if (this.particles) {
+      this.particles.spawnRing(machine.x, machine.y, '#4effb0', 85);
+      this.particles.spawnBurst(machine.x, machine.y, '#f4c55b', 20, 160);
     }
     return true;
   }
@@ -629,9 +697,15 @@ export class GameEngine {
 
     this.obstacles.renderTopLayer(ctx, this.elapsedTime);
     this.player.render(ctx, this.elapsedTime);
+    if (this.particles) {
+      this.particles.renderWorld(ctx);
+    }
   }
 
   renderScreenOverlays(ctx) {
+    if (this.particles) {
+      this.particles.renderScreenFlash(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    }
     if (this.state === GAME_STATES.PLAYING && this.engagedMachine && !this.engagedMachine.activated) {
       const sx = clamp(this.engagedMachine.x - this.camera.x, 165, LOGICAL_WIDTH - 165);
       let sy = this.engagedMachine.y - this.camera.y - 165;

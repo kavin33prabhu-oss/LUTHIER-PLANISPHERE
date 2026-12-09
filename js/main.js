@@ -1,10 +1,12 @@
 /**
  * Luthier Planisphere — Main Entry Point
- * Initializes the canvas rendering engine and starts the core game loop.
+ * Initializes the canvas engine, audio, particles, and UI systems.
  */
 
 import { GameEngine } from './game.js';
 import { GameUI } from './ui.js';
+import { AudioEngine } from './audio.js';
+import { ParticleSystem } from './particles.js';
 
 let engine = null;
 
@@ -17,9 +19,18 @@ function bootstrap() {
   }
 
   engine = new GameEngine(canvas);
+  engine.audio = new AudioEngine();
+  engine.particles = new ParticleSystem();
   if (uiRoot) {
     engine.ui = new GameUI(uiRoot, engine);
   }
+
+  const unlockAudio = () => {
+    if (engine && engine.audio) engine.audio.unlock();
+  };
+  window.addEventListener('pointerdown', unlockAudio, { once: true });
+  window.addEventListener('keydown', unlockAudio, { once: true });
+
   engine.start();
   window.__luthierEngine = engine;
 }
