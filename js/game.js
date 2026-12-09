@@ -12,6 +12,7 @@ import { ConstellationManager } from './constellation.js';
 import { DualBatterySystem } from './battery.js';
 import { ObstacleManager } from './obstacles.js';
 import { CollectibleManager, SkyPortal, SCORE_VALUES } from './collectibles.js';
+import { LEVELS } from './levels.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -63,6 +64,9 @@ export class GameEngine {
     this.scoredConstellations = new Set();
     this.portalScored = false;
     this.lastLevelSummary = null;
+    this.currentLevelIndex = 0;
+    this.currentLevelConfig = null;
+    this.floorHints = [];
     this.walls = [];
     this.solids = [];
     this.machines = [];
@@ -138,6 +142,51 @@ export class GameEngine {
       this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
+  }
+
+  loadLevel(index) {
+    const safeIdx = Math.max(0, Math.min(LEVELS.length - 1, index));
+    const cfg = LEVELS[safeIdx];
+    this.currentLevelIndex = safeIdx;
+    this.currentLevelConfig = cfg;
+
+    this.world.width = cfg.worldWidth || LOGICAL_WIDTH;
+    this.world.height = cfg.worldHeight || LOGICAL_HEIGHT;
+    this.floorHints = cfg.floorHints || [];
+
+    this.player.reset(cfg.playerStart.x, cfg.playerStart.y);
+    this.battery.configure(cfg.battery || {});
+    this.obstacles.load(cfg);
+    this.collectibles.load(cfg.collectibles || []);
+    this.machines = (cfg.machines || []).map((m) => new PlanisphereMachine(m));
+    this.constellations.load(cfg.constellations || []);
+    this.portal = cfg.portal ? new SkyPortal(cfg.portal) : null;
+
+    this.engagedMachine = null;
+    this.lastDialHitZones = null;
+    this.score = 0;
+    this.levelTime = 0;
+    this.levelBonusAwarded = false;
+    this.scoredConstellations = new Set();
+    this.portalScored = false;
+    this.lastLevelSummary = null;
+    this.gameOverReason = '';
+
+    // Snap camera immediately to player on level load
+    this.camera.x = Math.max(
+      0,
+      Math.min(Math.max(0, this.world.width - LOGICAL_WIDTH), this.player.x - LOGICAL_WIDTH / 2)
+    );
+    this.camera.y = Math.max(
+      0,
+      Math.min(Math.max(0, this.world.height - LOGICAL_HEIGHT), this.player.y - LOGICAL_HEIGHT / 2)
+    );
+
+    this.state = GAME_STATES.PLAYING;
+  }
+
+  restartLevel() {
+    this.loadLevel(this.currentLevelIndex);
   }
 
   stop() {
@@ -541,6 +590,17 @@ export class GameEngine {
 
   renderWorld(ctx) {
     this.obstacles.renderFloorLayer(ctx);
+
+    // Render inlaid floor tutorial/hint plaques
+    for (const hint of this.floorHints) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(180, 210, 255, 0.52)';
+      ctx.font = '600 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(hint.text, hint.x, hint.y);
+      ctx.restore();
+    }
+
     this.constellations.render(ctx, this.elapsedTime, this.portal || null);
     if (this.portal) this.portal.render(ctx, this.elapsedTime);
     this.collectibles.render(ctx, this.elapsedTime);
