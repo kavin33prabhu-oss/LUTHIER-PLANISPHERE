@@ -69,6 +69,10 @@ export class GameEngine {
     this.currentLevelConfig = null;
     this.floorHints = [];
     this.walls = [];
+    this.ui = null;
+    this.audio = null;
+    this.storage = null;
+    this.particles = null;
     this.solids = [];
     this.machines = [];
     this.constellations = new ConstellationManager();
@@ -139,6 +143,7 @@ export class GameEngine {
 
       this.update(dt);
       this.render();
+      if (this.ui) this.ui.sync();
 
       this.rafId = requestAnimationFrame(tick);
     };
