@@ -8,6 +8,7 @@ import { Player } from './player.js';
 import { InputManager } from './input.js';
 import { stepPlayerPhysics, distance, clamp } from './physics.js';
 import { PlanisphereMachine } from './planisphere.js';
+import { ConstellationManager } from './constellation.js';
 
 export const GAME_STATES = {
   MENU: 'MENU',
@@ -52,6 +53,7 @@ export class GameEngine {
     this.walls = [];
     this.solids = [];
     this.machines = [];
+    this.constellations = new ConstellationManager();
     this.engagedMachine = null;
     this.lastDialHitZones = null;
 
@@ -179,6 +181,15 @@ export class GameEngine {
       }
     }
     this.engagedMachine = nearest;
+
+    const newlyRevealed = this.constellations.update(dt, this.machines);
+    for (const c of newlyRevealed) {
+      this.onConstellationRevealed(c);
+    }
+  }
+
+  onConstellationRevealed(_constellation) {
+    // Hooked by scoring, particles, and audio systems
   }
 
   handleMachineInputs() {
@@ -333,11 +344,7 @@ export class GameEngine {
   }
 
   renderWorld(ctx) {
-    const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTime * 2);
-    ctx.fillStyle = `rgba(56, 242, 255, ${0.08 + pulse * 0.06})`;
-    ctx.beginPath();
-    ctx.arc(this.world.width / 2, this.world.height / 2, 42, 0, Math.PI * 2);
-    ctx.fill();
+    this.constellations.render(ctx, this.elapsedTime, this.portal || null);
 
     for (const m of this.machines) {
       const isFocused = m === this.engagedMachine;
