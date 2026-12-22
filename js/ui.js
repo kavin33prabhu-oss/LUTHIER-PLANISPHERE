@@ -534,35 +534,66 @@ export class GameUI {
       levelNumber: 1,
       levelTitle: '',
       score: this.engine.score,
+      isNewBest: false,
       stars: 1,
       constellationsRevealed: 1,
       constellationsTotal: 1,
       collectibles: { collected: 0, total: 0 },
+      noDamageBonus: 0,
+      energyBonus: 0,
+      efficiencyBonus: 0,
     };
-    const starStr = '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars);
+    const nextIdx = Math.min(LEVELS.length - 1, this.engine.currentLevelIndex + 1);
+    const nextLevel = LEVELS[nextIdx];
+    const starsHtml = [0, 1, 2]
+      .map((i) => `<span class="star-slot ${i < s.stars ? 'earned star-pop' : 'unearned'}" style="animation-delay:${0.12 + i * 0.16}s">${i < s.stars ? '★' : '☆'}</span>`)
+      .join('');
+
     this.overlayEl.innerHTML = `
-      <div class="menu-panel narrow">
+      <div class="menu-panel narrow completion-panel">
         <div class="game-eyebrow">Level ${s.levelNumber} · ${s.levelTitle}</div>
         <h2 class="game-title" style="font-size:32px">LEVEL COMPLETED</h2>
-        <div class="star-showcase">${starStr}</div>
+        <div class="star-showcase">${starsHtml}</div>
+        ${s.isNewBest ? '<div class="new-best-badge">★ NEW PERSONAL BEST ★</div>' : ''}
         <div class="summary-stats">
-          <div class="summary-stat"><div class="label">Final Score</div><div class="val">${s.score.toLocaleString()}</div></div>
+          <div class="summary-stat"><div class="label">Final Score</div><div class="val" id="lc-score-val">${s.score.toLocaleString()}</div></div>
           <div class="summary-stat"><div class="label">Constellations</div><div class="val">${s.constellationsRevealed} / ${s.constellationsTotal}</div></div>
           <div class="summary-stat"><div class="label">Collectibles</div><div class="val">${s.collectibles.collected} / ${s.collectibles.total}</div></div>
           <div class="summary-stat"><div class="label">Time & Damage</div><div class="val">${s.timeSeconds || 0}s · ${s.noDamage ? 'No Hit!' : 'Hit'}</div></div>
         </div>
+        <div class="bonus-pills">
+          <span>Energy Bonus: <b>+${s.energyBonus || 0}</b></span>
+          <span>Time Bonus: <b>+${s.efficiencyBonus || 0}</b></span>
+          <span>No-Hit Bonus: <b>+${s.noDamageBonus || 0}</b></span>
+        </div>
         <div class="btn-row">
           <button class="game-btn" id="btn-replay">↻ Replay</button>
-          <button class="game-btn primary" id="btn-continue">Continue →</button>
+          <button class="game-btn primary" id="btn-continue">Next: ${nextLevel ? nextLevel.title : 'Continue'} →</button>
         </div>
       </div>
     `;
+
+    // Animate score count-up smoothly
+    const scoreEl = this.overlayEl.querySelector('#lc-score-val');
+    if (scoreEl && s.score > 0 && typeof requestAnimationFrame === 'function') {
+      const target = s.score;
+      const start = performance.now();
+      const dur = 550;
+      const step = (now) => {
+        if (!scoreEl.isConnected) return;
+        const p = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - p, 3);
+        scoreEl.textContent = Math.round(target * eased).toLocaleString();
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
     this.overlayEl.querySelector('#btn-replay').onclick = () => {
       this.engine.restartLevel();
     };
     this.overlayEl.querySelector('#btn-continue').onclick = () => {
-      const next = Math.min(LEVELS.length - 1, this.engine.currentLevelIndex + 1);
-      this.engine.loadLevel(next);
+      this.engine.loadLevel(nextIdx);
     };
   }
 
@@ -598,11 +629,15 @@ export class GameUI {
     const totalBestScore = Object.values(progress.bestScores || {}).reduce((a, b) => a + b, 0) || s.score;
     const totalStars = Object.values(progress.stars || {}).reduce((a, b) => a + b, 0) || s.stars;
 
+    const starsHtml = [0, 1, 2]
+      .map((i) => `<span class="star-slot earned star-pop" style="animation-delay:${0.15 + i * 0.18}s">★</span>`)
+      .join('');
+
     this.overlayEl.innerHTML = `
-      <div class="menu-panel narrow">
+      <div class="menu-panel narrow victory-panel">
         <div class="game-eyebrow">All 10 Levels Completed</div>
-        <h2 class="game-title" style="font-size:32px">GRAND PLANISPHERE RESTORED</h2>
-        <div class="star-showcase">★★★</div>
+        <h2 class="game-title shimmer-title" style="font-size:32px">GRAND PLANISPHERE RESTORED</h2>
+        <div class="star-showcase">${starsHtml}</div>
         <p class="game-subtitle">
           Master Luthier! You have harmonized every star-wheel, conquered the dissonant tension barriers, and restored the celestial observatory.
         </p>

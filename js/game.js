@@ -216,6 +216,8 @@ export class GameEngine {
     this.portalScored = false;
     this.lastLevelSummary = null;
     this.gameOverReason = '';
+    this.levelFadeAlpha = 1;
+    this.levelBannerTimer = 2.4;
 
     // Snap camera immediately to player on level load
     this.camera.x = Math.max(
@@ -271,6 +273,12 @@ export class GameEngine {
 
     if (this.state === GAME_STATES.PLAYING) {
       this.levelTime += dt;
+      if (this.levelFadeAlpha > 0) {
+        this.levelFadeAlpha = Math.max(0, this.levelFadeAlpha - dt * 2.2);
+      }
+      if (this.levelBannerTimer > 0) {
+        this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+      }
       if (this.currentLevelConfig && this.currentLevelConfig.collapseTime > 0) {
         this.collapseRemaining = Math.max(0, this.collapseRemaining - dt);
         if (this.collapseRemaining <= 0) {
@@ -464,16 +472,22 @@ export class GameEngine {
       this.score + baseComplete + noDamageBonus + energyBonus + efficiencyBonus
     );
 
+    const prevBest = this.storage
+      ? ((this.storage.loadProgress().bestScores || {})[(this.currentLevelIndex ?? 0) + 1] || 0)
+      : 0;
+
     const stars = this.computeStarsEarned();
     this.lastLevelSummary = {
       levelNumber: (this.currentLevelIndex ?? 0) + 1,
       levelTitle: (this.currentLevelConfig && this.currentLevelConfig.title) || 'Workshop',
       score: this.score,
+      isNewBest: this.score > prevBest,
       stars,
       constellationsRevealed: this.constellations.getRevealedCount(),
       constellationsTotal: this.constellations.getTotalCount(),
       collectibles: this.collectibles.getCollectedStats(),
       noDamage: this.player.damageTakenCount === 0,
+      noDamageBonus,
       energyBonus,
       efficiencyBonus,
       timeSeconds: Math.round(this.levelTime),
@@ -823,6 +837,33 @@ export class GameEngine {
   renderScreenOverlays(ctx) {
     if (this.particles) {
       this.particles.renderScreenFlash(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    }
+    if (this.state === GAME_STATES.PLAYING && this.levelFadeAlpha > 0.01) {
+      ctx.save();
+      ctx.fillStyle = `rgba(7, 10, 23, ${this.levelFadeAlpha})`;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
+    if (this.state === GAME_STATES.PLAYING && this.levelBannerTimer > 0 && this.currentLevelConfig) {
+      const alpha = Math.min(1, this.levelBannerTimer * 1.4, (2.4 - this.levelBannerTimer) * 4 + 0.2);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.fillStyle = 'rgba(10, 14, 34, 0.84)';
+      ctx.strokeStyle = 'rgba(244, 197, 91, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(LOGICAL_WIDTH / 2 - 220, 96, 440, 52, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#38f2ff';
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.fillText(`LEVEL ${this.currentLevelConfig.number} · ${this.currentLevelConfig.difficulty.toUpperCase()}`, LOGICAL_WIDTH / 2, 116);
+      ctx.fillStyle = '#f4c55b';
+      ctx.font = '800 18px "Segoe UI", sans-serif';
+      ctx.fillText(this.currentLevelConfig.title.toUpperCase(), LOGICAL_WIDTH / 2, 138);
+      ctx.restore();
     }
     if (this.state === GAME_STATES.PLAYING && this.engagedMachine && !this.engagedMachine.activated) {
       const sx = clamp(this.engagedMachine.x - this.camera.x, 165, LOGICAL_WIDTH - 165);
