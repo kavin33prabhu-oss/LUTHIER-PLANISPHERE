@@ -37,19 +37,28 @@ export class GameUI {
         </div>
         <div class="hud-cluster">
           <div class="hud-card hud-bars">
-            <div class="gauge">
+            <div class="gauge" id="gauge-hp">
               <div class="gauge-label"><span>HEALTH</span><span id="hud-hp-val">100</span></div>
-              <div class="gauge-track"><div class="gauge-fill fill-hp" id="hud-hp-bar" style="width:100%"></div></div>
+              <div class="gauge-track">
+                <div class="gauge-ghost" id="hud-hp-ghost" style="width:100%"></div>
+                <div class="gauge-fill fill-hp" id="hud-hp-bar" style="width:100%"></div>
+              </div>
             </div>
-            <div class="gauge">
+            <div class="gauge" id="gauge-ba">
               <div class="gauge-label"><span>BAT A · MOVE</span><span id="hud-ba-val">100</span></div>
-              <div class="gauge-track"><div class="gauge-fill fill-bat-a" id="hud-ba-bar" style="width:100%"></div></div>
+              <div class="gauge-track">
+                <div class="gauge-ghost" id="hud-ba-ghost" style="width:100%"></div>
+                <div class="gauge-fill fill-bat-a" id="hud-ba-bar" style="width:100%"></div>
+              </div>
             </div>
-            <div class="gauge">
+            <div class="gauge" id="gauge-bb">
               <div class="gauge-label"><span>BAT B · WHEEL</span><span id="hud-bb-val">100</span></div>
-              <div class="gauge-track"><div class="gauge-fill fill-bat-b" id="hud-bb-bar" style="width:100%"></div></div>
+              <div class="gauge-track">
+                <div class="gauge-ghost" id="hud-bb-ghost" style="width:100%"></div>
+                <div class="gauge-fill fill-bat-b" id="hud-bb-bar" style="width:100%"></div>
+              </div>
             </div>
-            <div class="gauge" style="min-width:96px">
+            <div class="gauge" id="gauge-dash" style="min-width:96px">
               <div class="gauge-label"><span>DASH</span><span id="hud-dash-val">READY</span></div>
               <div class="gauge-track"><div class="gauge-fill fill-dash" id="hud-dash-bar" style="width:100%"></div></div>
             </div>
@@ -87,17 +96,32 @@ export class GameUI {
       levelTitle: this.hudEl.querySelector('#hud-level-title'),
       objective: this.hudEl.querySelector('#hud-objective'),
       collapse: this.hudEl.querySelector('#hud-collapse'),
+      gaugeHp: this.hudEl.querySelector('#gauge-hp'),
+      gaugeBa: this.hudEl.querySelector('#gauge-ba'),
+      gaugeBb: this.hudEl.querySelector('#gauge-bb'),
+      gaugeDash: this.hudEl.querySelector('#gauge-dash'),
       hpVal: this.hudEl.querySelector('#hud-hp-val'),
       hpBar: this.hudEl.querySelector('#hud-hp-bar'),
+      hpGhost: this.hudEl.querySelector('#hud-hp-ghost'),
       baVal: this.hudEl.querySelector('#hud-ba-val'),
       baBar: this.hudEl.querySelector('#hud-ba-bar'),
+      baGhost: this.hudEl.querySelector('#hud-ba-ghost'),
       bbVal: this.hudEl.querySelector('#hud-bb-val'),
       bbBar: this.hudEl.querySelector('#hud-bb-bar'),
+      bbGhost: this.hudEl.querySelector('#hud-bb-ghost'),
       dashVal: this.hudEl.querySelector('#hud-dash-val'),
       dashBar: this.hudEl.querySelector('#hud-dash-bar'),
       constVal: this.hudEl.querySelector('#hud-const'),
       scoreVal: this.hudEl.querySelector('#hud-score'),
       pauseBtn: this.hudEl.querySelector('#hud-pause-btn'),
+    };
+    this.hudAnim = {
+      hpPct: 100,
+      baPct: 100,
+      bbPct: 100,
+      prevBa: 100,
+      prevBb: 100,
+      bbSurgeTimer: 0,
     };
 
     this.hudRefs.pauseBtn.addEventListener('click', () => {
@@ -156,22 +180,44 @@ export class GameUI {
     }
 
     const hp = Math.ceil(e.player.hp);
+    const hpTargetPct = Math.max(0, (hp / e.player.maxHp) * 100);
+    this.hudAnim.hpPct += (hpTargetPct - this.hudAnim.hpPct) * 0.25;
     this.hudRefs.hpVal.textContent = `${hp}`;
-    this.hudRefs.hpBar.style.width = `${Math.max(0, (hp / e.player.maxHp) * 100)}%`;
+    this.hudRefs.hpBar.style.width = `${this.hudAnim.hpPct.toFixed(1)}%`;
+    this.hudRefs.hpGhost.style.width = `${hpTargetPct.toFixed(1)}%`;
+    this.hudRefs.gaugeHp.classList.toggle('low-energy', hp <= 30);
 
     const ba = Math.round(e.battery.movement);
-    this.hudRefs.baVal.textContent = `${ba}`;
-    this.hudRefs.baBar.style.width = `${(ba / e.battery.maxMovement) * 100}%`;
+    const baTargetPct = Math.max(0, Math.min(100, (e.battery.movement / e.battery.maxMovement) * 100));
+    this.hudAnim.baPct += (baTargetPct - this.hudAnim.baPct) * 0.28;
+    const baRegen = !e.player.isDashing && e.battery.movement < e.battery.maxMovement;
+    this.hudRefs.baVal.textContent = baRegen ? `${ba} ↑` : `${ba}`;
+    this.hudRefs.baBar.style.width = `${this.hudAnim.baPct.toFixed(1)}%`;
+    this.hudRefs.baGhost.style.width = `${baTargetPct.toFixed(1)}%`;
+    this.hudRefs.gaugeBa.classList.toggle('low-energy', !e.battery.canDash() || e.battery.lowMovementWarning > 0);
+    this.hudRefs.gaugeBa.classList.toggle('recharging', baRegen);
 
     const bb = Math.round(e.battery.planisphere);
+    const bbTargetPct = Math.max(0, Math.min(100, (e.battery.planisphere / e.battery.maxPlanisphere) * 100));
+    if (e.battery.planisphere > this.hudAnim.prevBb + 0.5) {
+      this.hudAnim.bbSurgeTimer = 18;
+    }
+    this.hudAnim.prevBb = e.battery.planisphere;
+    if (this.hudAnim.bbSurgeTimer > 0) this.hudAnim.bbSurgeTimer -= 1;
+
+    this.hudAnim.bbPct += (bbTargetPct - this.hudAnim.bbPct) * 0.22;
     this.hudRefs.bbVal.textContent = `${bb}`;
-    this.hudRefs.bbBar.style.width = `${(bb / e.battery.maxPlanisphere) * 100}%`;
+    this.hudRefs.bbBar.style.width = `${this.hudAnim.bbPct.toFixed(1)}%`;
+    this.hudRefs.bbGhost.style.width = `${bbTargetPct.toFixed(1)}%`;
+    this.hudRefs.gaugeBb.classList.toggle('low-energy', e.battery.lowPlanisphereWarning > 0 || (e.engagedMachine && !e.battery.canActivatePlanisphere(e.engagedMachine.energyCost)));
+    this.hudRefs.gaugeBb.classList.toggle('recharging', this.hudAnim.bbSurgeTimer > 0);
 
     const cdMax = e.player.dashCooldownMax || 0.42;
     const cd = e.player.dashCooldown;
     const readyPct = cd <= 0 ? 100 : Math.max(0, (1 - cd / cdMax) * 100);
     this.hudRefs.dashVal.textContent = cd <= 0 ? (e.battery.canDash() ? 'READY' : 'LOW BAT') : `${cd.toFixed(1)}s`;
     this.hudRefs.dashBar.style.width = `${readyPct}%`;
+    this.hudRefs.gaugeDash.classList.toggle('low-energy', cd <= 0 && !e.battery.canDash());
 
     this.hudRefs.constVal.textContent = `${e.constellations.getRevealedCount()} / ${e.constellations.getTotalCount()}`;
     this.hudRefs.scoreVal.textContent = `${e.score.toLocaleString()}`;
