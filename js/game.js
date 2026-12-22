@@ -73,6 +73,7 @@ export class GameEngine {
     this.audio = null;
     this.storage = null;
     this.particles = null;
+    this.screenShakeEnabled = true;
     this.solids = [];
     this.machines = [];
     this.constellations = new ConstellationManager();
@@ -141,6 +142,7 @@ export class GameEngine {
   }
 
   triggerScreenShake(intensity = 6, duration = 0.22) {
+    if (!this.screenShakeEnabled) return;
     this.camera.shakeIntensity = Math.max(this.camera.shakeIntensity, intensity);
     this.camera.shakeTime = Math.max(this.camera.shakeTime, duration);
   }

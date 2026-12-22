@@ -21,11 +21,16 @@ function bootstrap() {
 
   engine = new GameEngine(canvas);
   engine.storage = new StorageManager();
+  const savedSettings = engine.storage.loadSettings();
+  engine.screenShakeEnabled = savedSettings.screenShake !== false;
   engine.audio = new AudioEngine();
-  engine.audio.applySettings(engine.storage.loadSettings());
+  engine.audio.applySettings(savedSettings);
   engine.particles = new ParticleSystem();
   if (uiRoot) {
     engine.ui = new GameUI(uiRoot, engine);
+    if (engine.ui.touchControls && savedSettings.touchMode) {
+      engine.ui.touchControls.setMode(savedSettings.touchMode);
+    }
   }
 
   const unlockAudio = () => {

@@ -651,8 +651,40 @@ body {
 }
 
 .setting-row input[type="range"] {
-  width: 170px;
+  width: 155px;
   accent-color: var(--cyan-glow);
+}
+
+.setting-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.setting-pct {
+  min-width: 38px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cyan-glow);
+}
+
+.pause-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 14px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: rgba(16, 23, 52, 0.85);
+  border: 1px solid rgba(56, 242, 255, 0.22);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.pause-stats b {
+  color: var(--gold-brass);
 }
 
 /* Mobile Touch Controls */

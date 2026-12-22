@@ -405,6 +405,9 @@ export class GameUI {
     const music = audio ? Math.round(audio.musicVolume * 100) : 55;
     const sfx = audio ? Math.round(audio.sfxVolume * 100) : 85;
     const muted = audio ? audio.muted : false;
+    const shakeOn = this.engine.screenShakeEnabled !== false;
+    const touchMode = this.touchControls ? this.touchControls.mode : 'auto';
+    const touchLabel = touchMode === 'on' ? 'Always On' : touchMode === 'off' ? 'Off' : 'Auto';
 
     this.overlayEl.innerHTML = `
       <div class="menu-panel narrow">
@@ -412,19 +415,36 @@ export class GameUI {
         <h2 class="game-title" style="font-size:28px">SETTINGS</h2>
         <div class="setting-row">
           <span>Master Volume</span>
-          <input type="range" id="set-master" min="0" max="100" value="${master}" />
+          <div class="setting-slider-wrap">
+            <input type="range" id="set-master" min="0" max="100" value="${master}" />
+            <span class="setting-pct" id="val-master">${master}%</span>
+          </div>
         </div>
         <div class="setting-row">
           <span>Ambient Music</span>
-          <input type="range" id="set-music" min="0" max="100" value="${music}" />
+          <div class="setting-slider-wrap">
+            <input type="range" id="set-music" min="0" max="100" value="${music}" />
+            <span class="setting-pct" id="val-music">${music}%</span>
+          </div>
         </div>
         <div class="setting-row">
           <span>Sound Effects</span>
-          <input type="range" id="set-sfx" min="0" max="100" value="${sfx}" />
+          <div class="setting-slider-wrap">
+            <input type="range" id="set-sfx" min="0" max="100" value="${sfx}" />
+            <span class="setting-pct" id="val-sfx">${sfx}%</span>
+          </div>
         </div>
         <div class="setting-row">
           <span>Mute All Audio</span>
           <button class="game-btn" id="set-mute">${muted ? '🔇 Muted' : '🔊 Sound On'}</button>
+        </div>
+        <div class="setting-row">
+          <span>Screen Shake</span>
+          <button class="game-btn" id="set-shake">${shakeOn ? '✦ Enabled' : 'Disabled'}</button>
+        </div>
+        <div class="setting-row">
+          <span>Touch Controls</span>
+          <button class="game-btn" id="set-touch">${touchLabel}</button>
         </div>
         <div class="btn-row">
           ${returnState === GAME_STATES.MENU ? '<button class="game-btn danger" id="set-reset">Reset Saved Progress</button>' : ''}
@@ -433,40 +453,73 @@ export class GameUI {
       </div>
     `;
 
-    const saveAudio = () => {
-      if (audio && this.engine.storage) {
+    const saveAllSettings = () => {
+      if (this.engine.storage) {
         this.engine.storage.saveSettings({
-          masterVolume: audio.masterVolume,
-          musicVolume: audio.musicVolume,
-          sfxVolume: audio.sfxVolume,
-          muted: audio.muted,
+          masterVolume: audio ? audio.masterVolume : 0.8,
+          musicVolume: audio ? audio.musicVolume : 0.55,
+          sfxVolume: audio ? audio.sfxVolume : 0.85,
+          muted: audio ? audio.muted : false,
+          screenShake: this.engine.screenShakeEnabled !== false,
+          touchMode: this.touchControls ? this.touchControls.mode : 'auto',
         });
       }
     };
 
+    const masterValEl = this.overlayEl.querySelector('#val-master');
+    const musicValEl = this.overlayEl.querySelector('#val-music');
+    const sfxValEl = this.overlayEl.querySelector('#val-sfx');
+
     this.overlayEl.querySelector('#set-master').oninput = (e) => {
-      if (audio) audio.setMasterVolume(Number(e.target.value) / 100);
-      saveAudio();
+      const pct = Number(e.target.value);
+      if (audio) audio.setMasterVolume(pct / 100);
+      if (masterValEl) masterValEl.textContent = `${pct}%`;
+      saveAllSettings();
     };
     this.overlayEl.querySelector('#set-music').oninput = (e) => {
-      if (audio) audio.setMusicVolume(Number(e.target.value) / 100);
-      saveAudio();
+      const pct = Number(e.target.value);
+      if (audio) audio.setMusicVolume(pct / 100);
+      if (musicValEl) musicValEl.textContent = `${pct}%`;
+      saveAllSettings();
     };
     this.overlayEl.querySelector('#set-sfx').oninput = (e) => {
-      if (audio) audio.setSfxVolume(Number(e.target.value) / 100);
-      saveAudio();
+      const pct = Number(e.target.value);
+      if (audio) audio.setSfxVolume(pct / 100);
+      if (sfxValEl) sfxValEl.textContent = `${pct}%`;
+      saveAllSettings();
     };
     this.overlayEl.querySelector('#set-mute').onclick = () => {
       if (audio) audio.toggleMute();
-      saveAudio();
+      saveAllSettings();
+      this.forceRefresh();
+    };
+    this.overlayEl.querySelector('#set-shake').onclick = () => {
+      this.engine.screenShakeEnabled = !this.engine.screenShakeEnabled;
+      saveAllSettings();
+      this.forceRefresh();
+    };
+    this.overlayEl.querySelector('#set-touch').onclick = () => {
+      if (this.touchControls) {
+        const order = ['auto', 'on', 'off'];
+        const next = order[(order.indexOf(this.touchControls.mode) + 1) % order.length];
+        this.touchControls.setMode(next);
+        saveAllSettings();
+      }
       this.forceRefresh();
     };
     const resetBtn = this.overlayEl.querySelector('#set-reset');
     if (resetBtn) {
+      let armed = false;
       resetBtn.onclick = () => {
+        if (!armed) {
+          armed = true;
+          resetBtn.textContent = 'Confirm Reset?';
+          return;
+        }
         if (this.engine.storage) {
           this.engine.storage.resetProgress();
           resetBtn.textContent = 'Progress Reset ✓';
+          resetBtn.disabled = true;
         }
       };
     }
@@ -500,15 +553,30 @@ export class GameUI {
 
   _renderPauseMenu() {
     const cfg = this.engine.currentLevelConfig;
+    const audio = this.engine.audio;
+    const muted = audio ? audio.muted : false;
+    const revealed = this.engine.constellations.getRevealedCount();
+    const total = this.engine.constellations.getTotalCount();
+    const hp = Math.ceil(this.engine.player.hp);
+    const secs = Math.round(this.engine.levelTime || 0);
+
     this.overlayEl.innerHTML = `
       <div class="menu-panel narrow">
         <div class="game-eyebrow">Workshop Suspended</div>
         <h2 class="game-title" style="font-size:32px">PAUSED</h2>
-        <p class="game-subtitle">${cfg ? `Level ${cfg.number}: ${cfg.title}` : ''}</p>
+        <p class="game-subtitle" style="margin-bottom:14px">${cfg ? `Level ${cfg.number}: ${cfg.title} (${cfg.difficulty})` : ''}</p>
+        <div class="pause-stats">
+          <span>Score: <b>${this.engine.score.toLocaleString()}</b></span>
+          <span>Constellations: <b>${revealed}/${total}</b></span>
+          <span>Health: <b>${hp}</b></span>
+          <span>Time: <b>${secs}s</b></span>
+        </div>
         <div class="btn-stack">
           <button class="game-btn primary" id="btn-resume">▶ Resume</button>
           <button class="game-btn" id="btn-restart">↻ Restart Level</button>
+          <button class="game-btn" id="btn-pause-mute">${muted ? '🔇 Unmute Audio' : '🔊 Mute Audio'}</button>
           <button class="game-btn" id="btn-pause-settings">⚙ Settings</button>
+          <button class="game-btn" id="btn-pause-levels">★ Level Selection</button>
           <button class="game-btn danger" id="btn-quit-menu">Main Menu</button>
         </div>
       </div>
@@ -519,9 +587,23 @@ export class GameUI {
     this.overlayEl.querySelector('#btn-restart').onclick = () => {
       this.engine.restartLevel();
     };
+    this.overlayEl.querySelector('#btn-pause-mute').onclick = () => {
+      if (audio) {
+        audio.toggleMute();
+        if (this.engine.storage) {
+          const cur = this.engine.storage.loadSettings();
+          this.engine.storage.saveSettings({ ...cur, muted: audio.muted });
+        }
+      }
+      this.forceRefresh();
+    };
     this.overlayEl.querySelector('#btn-pause-settings').onclick = () => {
       this.subView = 'settings';
       this.forceRefresh();
+    };
+    this.overlayEl.querySelector('#btn-pause-levels').onclick = () => {
+      this.subView = 'levels';
+      this.engine.state = GAME_STATES.MENU;
     };
     this.overlayEl.querySelector('#btn-quit-menu').onclick = () => {
       this.subView = 'main';

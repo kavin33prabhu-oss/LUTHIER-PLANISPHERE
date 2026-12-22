@@ -20,6 +20,8 @@ const DEFAULT_SETTINGS = {
   musicVolume: 0.55,
   sfxVolume: 0.85,
   muted: false,
+  screenShake: true,
+  touchMode: 'auto',
 };
 
 export class StorageManager {
@@ -91,6 +93,8 @@ export class StorageManager {
         musicVolume: parsed.musicVolume ?? DEFAULT_SETTINGS.musicVolume,
         sfxVolume: parsed.sfxVolume ?? DEFAULT_SETTINGS.sfxVolume,
         muted: Boolean(parsed.muted),
+        screenShake: parsed.screenShake ?? DEFAULT_SETTINGS.screenShake,
+        touchMode: parsed.touchMode || DEFAULT_SETTINGS.touchMode,
       };
     } catch {
       return this._clone(DEFAULT_SETTINGS);
