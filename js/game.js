@@ -79,15 +79,32 @@ export class GameEngine {
     this.engagedMachine = null;
     this.lastDialHitZones = null;
 
+    this.viewport = {
+      displayW: LOGICAL_WIDTH,
+      displayH: LOGICAL_HEIGHT,
+      scale: 1,
+      dpr: 1,
+    };
+
     this.resizeCanvas();
     this._boundResize = () => this.resizeCanvas();
     window.addEventListener('resize', this._boundResize);
+    window.addEventListener('orientationchange', this._boundResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', this._boundResize);
+    }
+    if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
+      this._resizeObserver = new ResizeObserver(this._boundResize);
+      this._resizeObserver.observe(this.canvas.parentElement);
+    }
   }
 
   resizeCanvas() {
     const shell = this.canvas.parentElement;
-    const availW = shell ? shell.clientWidth : window.innerWidth;
-    const availH = shell ? shell.clientHeight : window.innerHeight;
+    const vv = window.visualViewport;
+    const shellRect = shell ? shell.getBoundingClientRect() : null;
+    const availW = Math.max(320, shellRect && shellRect.width > 0 ? shellRect.width : (vv ? vv.width : window.innerWidth));
+    const availH = Math.max(200, shellRect && shellRect.height > 0 ? shellRect.height : (vv ? vv.height : window.innerHeight));
     const aspect = LOGICAL_WIDTH / LOGICAL_HEIGHT;
 
     let displayW = availW;
@@ -97,12 +114,30 @@ export class GameEngine {
       displayW = displayH * aspect;
     }
 
+    const roundedW = Math.floor(displayW);
+    const roundedH = Math.floor(displayH);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.style.width = `${Math.floor(displayW)}px`;
-    this.canvas.style.height = `${Math.floor(displayH)}px`;
-    this.canvas.width = Math.floor(LOGICAL_WIDTH * dpr);
-    this.canvas.height = Math.floor(LOGICAL_HEIGHT * dpr);
+    const backingW = Math.floor(LOGICAL_WIDTH * dpr);
+    const backingH = Math.floor(LOGICAL_HEIGHT * dpr);
+
+    this.canvas.style.width = `${roundedW}px`;
+    this.canvas.style.height = `${roundedH}px`;
+    if (this.canvas.width !== backingW || this.canvas.height !== backingH) {
+      this.canvas.width = backingW;
+      this.canvas.height = backingH;
+    }
+
     this.dpr = dpr;
+    this.viewport = {
+      displayW: roundedW,
+      displayH: roundedH,
+      scale: roundedW / LOGICAL_WIDTH,
+      dpr,
+    };
+
+    if (this.ui && this.ui.touchControls) {
+      this.ui.touchControls.updateVisibility();
+    }
   }
 
   triggerScreenShake(intensity = 6, duration = 0.22) {
@@ -205,6 +240,14 @@ export class GameEngine {
       this.rafId = null;
     }
     window.removeEventListener('resize', this._boundResize);
+    window.removeEventListener('orientationchange', this._boundResize);
+    if (window.visualViewport) {
+      window.visualViewport.removeEventListener('resize', this._boundResize);
+    }
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
     if (this.input) this.input.destroy();
   }
 
