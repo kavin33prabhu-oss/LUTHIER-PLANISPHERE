@@ -727,17 +727,52 @@ export class GameEngine {
     const cx = LOGICAL_WIDTH / 2;
     const cy = LOGICAL_HEIGHT / 2;
     ctx.save();
+
+    // Twinkling celestial starfield across the menu canvas
+    for (let i = 0; i < 36; i++) {
+      const sx = ((i * 197 + 83) % (LOGICAL_WIDTH - 80)) + 40;
+      const sy = ((i * 131 + 57) % (LOGICAL_HEIGHT - 80)) + 40;
+      const twinkle = 0.22 + 0.55 * (0.5 + 0.5 * Math.sin(this.elapsedTime * (1.4 + (i % 5) * 0.35) + i));
+      ctx.fillStyle = i % 3 === 0 ? `rgba(244, 197, 91, ${twinkle})` : `rgba(56, 242, 255, ${twinkle})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, (i % 3) * 0.6 + 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.translate(cx, cy);
 
+    // Outer ambient glow behind the menu card
+    const halo = ctx.createRadialGradient(0, 0, 40, 0, 0, 360);
+    halo.addColorStop(0, 'rgba(56, 242, 255, 0.12)');
+    halo.addColorStop(0.5, 'rgba(244, 197, 91, 0.05)');
+    halo.addColorStop(1, 'rgba(7, 10, 23, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 360, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating astrolabe rings with orbiting star nodes
     [110, 180, 260, 340].forEach((r, idx) => {
+      const speed = idx % 2 === 0 ? 0.12 + idx * 0.02 : -(0.09 + idx * 0.02);
       ctx.save();
-      ctx.rotate(this.elapsedTime * (idx % 2 === 0 ? 0.12 : -0.09));
-      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(56, 242, 255, 0.2)' : 'rgba(244, 197, 91, 0.18)';
+      ctx.rotate(this.elapsedTime * speed);
+      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(56, 242, 255, 0.24)' : 'rgba(244, 197, 91, 0.2)';
       ctx.lineWidth = 1.6;
       ctx.setLineDash([12, 10]);
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Orbiting star marker on each ring
+      const nodeCount = idx + 2;
+      for (let n = 0; n < nodeCount; n++) {
+        const a = (n * Math.PI * 2) / nodeCount;
+        ctx.fillStyle = idx % 2 === 0 ? 'rgba(56, 242, 255, 0.65)' : 'rgba(244, 197, 91, 0.65)';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     });
     ctx.restore();

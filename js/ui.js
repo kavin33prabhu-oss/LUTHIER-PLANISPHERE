@@ -204,15 +204,31 @@ export class GameUI {
   _renderMainMenu() {
     const progress = this._getProgressSnapshot();
     const continueIdx = Math.min(LEVELS.length - 1, Math.max(0, (progress.unlockedLevel || 1) - 1));
+    const clearedCount = Object.keys(progress.completedLevels || {}).length;
+    const totalStars = Object.values(progress.stars || {}).reduce((a, b) => a + b, 0);
+    const totalScore = Object.values(progress.bestScores || {}).reduce((a, b) => a + b, 0);
 
     this.overlayEl.innerHTML = `
-      <div class="menu-panel narrow">
+      <div class="menu-panel narrow main-menu-panel">
+        <div class="menu-emblem" aria-hidden="true">
+          <svg viewBox="0 0 80 80" width="64" height="64">
+            <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(244,197,91,0.55)" stroke-width="1.6" stroke-dasharray="6 4"/>
+            <circle cx="40" cy="40" r="23" fill="none" stroke="rgba(56,242,255,0.75)" stroke-width="1.6"/>
+            <path d="M40 10 L44 35 L70 40 L44 45 L40 70 L36 45 L10 40 L36 35 Z" fill="rgba(56,242,255,0.28)" stroke="#f4c55b" stroke-width="1.4"/>
+            <circle cx="40" cy="40" r="4.5" fill="#f4c55b"/>
+          </svg>
+        </div>
         <div class="game-eyebrow">G1744 · Acoustic Celestial Action-Puzzle</div>
-        <h1 class="game-title">LUTHIER PLANISPHERE</h1>
+        <h1 class="game-title shimmer-title">LUTHIER PLANISPHERE</h1>
         <p class="game-subtitle">
           Tune mysterious star-wheel machines inside the acoustic workshop, align celestial constellations, manage your dual-battery gauge, and escape through the sky portals.
         </p>
-        <div class="btn-stack">
+        <div class="menu-stats-pill">
+          <span>Cleared: <b>${clearedCount}/10</b></span>
+          <span>Stars: <b>${totalStars}/30 ★</b></span>
+          <span>Best Total: <b>${totalScore.toLocaleString()}</b></span>
+        </div>
+        <div class="btn-stack menu-stagger">
           <button class="game-btn primary" id="btn-play">▶ ${progress.unlockedLevel > 1 ? `Continue (Level ${continueIdx + 1})` : 'Play Game'}</button>
           <button class="game-btn" id="btn-levels">★ Level Selection (1–10)</button>
           <button class="game-btn" id="btn-howto">? How to Play</button>
