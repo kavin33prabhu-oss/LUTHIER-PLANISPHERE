@@ -177,6 +177,9 @@ export class PlanisphereMachine {
         targetSymbol: ringCfg.targetSymbol || slots[0],
         visualAngle: -startIndex * stepAngle,
         targetAngle: -startIndex * stepAngle,
+        angularVel: 0,
+        alignFlash: 0,
+        stepPulse: 0,
         coupled: ringCfg.coupled || [], // [{ ringIndex, delta }]
         syncToMachines: ringCfg.syncToMachines || [], // [{ machineId, ringIndex, delta }]
       };
@@ -246,9 +249,15 @@ export class PlanisphereMachine {
   _applyRingStep(ring, delta) {
     const count = ring.slots.length;
     const stepAngle = (Math.PI * 2) / count;
-    // Moving clockwise (+1) advances index in reverse or forward consistently with visualAngle
+    const wasAligned = ring.slots[ring.index] === ring.targetSymbol;
+    // Moving clockwise (+1) advances index consistently with visualAngle
     ring.index = ((ring.index + delta) % count + count) % count;
     ring.targetAngle -= delta * stepAngle;
+    ring.stepPulse = 1;
+    const nowAligned = ring.slots[ring.index] === ring.targetSymbol;
+    if (!wasAligned && nowAligned) {
+      ring.alignFlash = 1;
+    }
   }
 
   rotateSelected(direction, allMachines = []) {
@@ -256,9 +265,25 @@ export class PlanisphereMachine {
   }
 
   update(dt) {
+    // Critically-damped spring rotation per ring for crisp mechanical feel
+    const stiffness = 190;
+    const damping = 22;
     for (const ring of this.rings) {
-      const diff = ring.targetAngle - ring.visualAngle;
-      ring.visualAngle += diff * Math.min(1, dt * 14);
+      const disp = ring.targetAngle - ring.visualAngle;
+      const accel = disp * stiffness - ring.angularVel * damping;
+      ring.angularVel += accel * dt;
+      ring.visualAngle += ring.angularVel * dt;
+
+      if (Math.abs(disp) < 0.0005 && Math.abs(ring.angularVel) < 0.005) {
+        ring.visualAngle = ring.targetAngle;
+        ring.angularVel = 0;
+      }
+      if (ring.alignFlash > 0) {
+        ring.alignFlash = Math.max(0, ring.alignFlash - dt * 2.2);
+      }
+      if (ring.stepPulse > 0) {
+        ring.stepPulse = Math.max(0, ring.stepPulse - dt * 3.5);
+      }
     }
 
     if (this.activationPulse > 0) {
@@ -315,6 +340,16 @@ export class PlanisphereMachine {
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
+    // Activation shockwave pulse on plinth
+    if (this.activationPulse > 0) {
+      const pR = baseR + (1 - this.activationPulse) * 44;
+      ctx.strokeStyle = `rgba(78, 255, 176, ${this.activationPulse * 0.85})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, pR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Mini rotating rings right on the machine plinth
     const ringCount = this.rings.length;
     for (let i = 0; i < ringCount; i++) {
@@ -325,15 +360,22 @@ export class PlanisphereMachine {
       ctx.rotate(ring.visualAngle);
       ctx.strokeStyle = this.activated
         ? '#4effb0'
-        : aligned
-          ? '#38f2ff'
-          : i === this.selectedRing && isFocused
-            ? '#f4c55b'
-            : 'rgba(244, 197, 91, 0.45)';
-      ctx.lineWidth = i === this.selectedRing && isFocused ? 2.4 : 1.5;
+        : ring.alignFlash > 0
+          ? `rgba(255, 255, 255, ${0.5 + ring.alignFlash * 0.5})`
+          : aligned
+            ? '#38f2ff'
+            : i === this.selectedRing && isFocused
+              ? '#f4c55b'
+              : 'rgba(244, 197, 91, 0.45)';
+      ctx.lineWidth = i === this.selectedRing && isFocused ? 2.4 + ring.stepPulse : 1.5;
       ctx.beginPath();
       ctx.arc(0, 0, Math.max(8, r), 0, Math.PI * 2);
       ctx.stroke();
+      // Mechanical notch tick on mini plinth ring
+      ctx.fillStyle = aligned ? '#38f2ff' : '#f4c55b';
+      ctx.beginPath();
+      ctx.arc(0, -Math.max(8, r), 2.1, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -377,7 +419,7 @@ export class PlanisphereMachine {
    * Renders the enlarged interactive Planisphere Dial inspector on the canvas
    * when the player is engaged with this machine, returning clickable hitzones.
    */
-  renderDialOverlay(ctx, anchorX, anchorY, batteryB, isUnlocked) {
+  renderDialOverlay(ctx, anchorX, anchorY, batteryB, isUnlocked, elapsedTime = 0) {
     const outerRadius = 112;
     const ringCount = this.rings.length;
     const hitZones = {
@@ -389,13 +431,20 @@ export class PlanisphereMachine {
 
     ctx.save();
     // Backdrop halo panel
-    ctx.fillStyle = 'rgba(8, 12, 28, 0.9)';
-    ctx.strokeStyle = this.isAllAligned() ? 'rgba(78, 255, 176, 0.7)' : 'rgba(56, 242, 255, 0.45)';
+    ctx.fillStyle = 'rgba(8, 12, 28, 0.92)';
+    ctx.strokeStyle = this.isAllAligned() ? 'rgba(78, 255, 176, 0.78)' : 'rgba(56, 242, 255, 0.48)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(anchorX, anchorY, outerRadius + 16, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Vertical 12 o'clock alignment beam guide
+    const beamGrad = ctx.createLinearGradient(anchorX, anchorY - outerRadius - 6, anchorX, anchorY - 24);
+    beamGrad.addColorStop(0, this.isAllAligned() ? 'rgba(78, 255, 176, 0.28)' : 'rgba(244, 197, 91, 0.22)');
+    beamGrad.addColorStop(1, 'rgba(56, 242, 255, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(anchorX - 13, anchorY - outerRadius, 26, outerRadius - 24);
 
     // Target symbols header above dial
     ctx.fillStyle = '#edf4ff';
@@ -436,30 +485,45 @@ export class PlanisphereMachine {
 
       hitZones.rings.push({ ringIndex: i, rInner, rOuter, x: anchorX, y: anchorY });
 
-      // Ring track
-      ctx.fillStyle = isSel
-        ? 'rgba(56, 242, 255, 0.16)'
-        : aligned
-          ? 'rgba(78, 255, 176, 0.08)'
-          : 'rgba(20, 26, 56, 0.72)';
+      // Ring track with step pulse & alignment flash
+      ctx.fillStyle = ring.alignFlash > 0
+        ? `rgba(78, 255, 176, ${0.18 + ring.alignFlash * 0.25})`
+        : isSel
+          ? `rgba(56, 242, 255, ${0.16 + ring.stepPulse * 0.14})`
+          : aligned
+            ? 'rgba(78, 255, 176, 0.08)'
+            : 'rgba(20, 26, 56, 0.72)';
       ctx.beginPath();
       ctx.arc(anchorX, anchorY, rOuter, 0, Math.PI * 2);
       ctx.arc(anchorX, anchorY, rInner, 0, Math.PI * 2, true);
       ctx.fill();
 
-      ctx.strokeStyle = aligned
-        ? '#4effb0'
-        : isSel
-          ? '#38f2ff'
-          : 'rgba(244, 197, 91, 0.42)';
-      ctx.lineWidth = isSel ? 2.4 : 1.2;
+      ctx.strokeStyle = ring.alignFlash > 0
+        ? '#ffffff'
+        : aligned
+          ? '#4effb0'
+          : isSel
+            ? '#38f2ff'
+            : 'rgba(244, 197, 91, 0.42)';
+      ctx.lineWidth = isSel ? 2.4 + ring.stepPulse * 0.8 : 1.2;
       ctx.beginPath();
       ctx.arc(anchorX, anchorY, rOuter, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Symbols around this ring (top = -PI/2 corresponds to slot[0] when visualAngle == 0)
+      // Subtle gear tick marks rotating with ring
       const count = ring.slots.length;
       const step = (Math.PI * 2) / count;
+      ctx.strokeStyle = isSel ? 'rgba(56, 242, 255, 0.4)' : 'rgba(244, 197, 91, 0.24)';
+      ctx.lineWidth = 1;
+      for (let s = 0; s < count; s++) {
+        const tickA = -Math.PI / 2 + s * step + ring.visualAngle + step * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(anchorX + Math.cos(tickA) * (rOuter - 4), anchorY + Math.sin(tickA) * (rOuter - 4));
+        ctx.lineTo(anchorX + Math.cos(tickA) * rOuter, anchorY + Math.sin(tickA) * rOuter);
+        ctx.stroke();
+      }
+
+      // Symbols around this ring (top = -PI/2 corresponds to slot[0] when visualAngle == 0)
       for (let s = 0; s < count; s++) {
         const angle = -Math.PI / 2 + s * step + ring.visualAngle;
         const sx = anchorX + Math.cos(angle) * rMid;
@@ -482,9 +546,17 @@ export class PlanisphereMachine {
     ctx.closePath();
     ctx.fill();
 
-    // Center core activate button
+    // Center core activate button with ready pulse ring
     const canAfford = batteryB >= this.energyCost;
     const ready = this.isAllAligned() && isUnlocked && canAfford && !this.activated;
+    if (ready) {
+      const readyPulse = 0.5 + 0.5 * Math.sin(elapsedTime * 6);
+      ctx.strokeStyle = `rgba(78, 255, 176, ${0.4 + readyPulse * 0.5})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 27 + readyPulse * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.fillStyle = this.activated
       ? '#4effb0'
       : ready

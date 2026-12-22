@@ -837,7 +837,8 @@ export class GameEngine {
         sx,
         sy,
         batteryB,
-        this.isMachineUnlocked(this.engagedMachine)
+        this.isMachineUnlocked(this.engagedMachine),
+        this.elapsedTime
       );
     } else {
       this.lastDialHitZones = null;
