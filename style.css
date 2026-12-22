@@ -48,6 +48,7 @@ body {
   border-radius: 10px;
   box-shadow: 0 0 48px rgba(0, 0, 0, 0.78), 0 0 28px rgba(56, 242, 255, 0.14);
   background: #090d1f;
+  touch-action: none;
 }
 
 #ui-root {
@@ -556,3 +557,117 @@ body {
   width: 170px;
   accent-color: var(--cyan-glow);
 }
+
+/* Mobile Touch Controls */
+.touch-controls {
+  position: absolute;
+  inset: auto 0 12px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 14px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.touch-joy-zone {
+  pointer-events: auto;
+  touch-action: none;
+  padding: 8px;
+}
+
+.touch-joy-base {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 28, 62, 0.65), rgba(8, 12, 28, 0.85));
+  border: 2px solid rgba(56, 242, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.15s ease;
+}
+
+.touch-joy-base.active {
+  border-color: var(--cyan-glow);
+  box-shadow: 0 0 22px rgba(56, 242, 255, 0.35);
+}
+
+.touch-joy-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #7ff8ff, #2088b8);
+  border: 2px solid #f4c55b;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.touch-action-pad {
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.touch-rot-row,
+.touch-main-row {
+  display: flex;
+  gap: 10px;
+}
+
+.touch-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 1.8px solid rgba(244, 197, 91, 0.6);
+  background: rgba(13, 19, 44, 0.85);
+  color: #edf4ff;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  touch-action: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.touch-btn span {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--gold-brass);
+  margin-top: 2px;
+}
+
+.touch-btn.dash {
+  width: 66px;
+  height: 66px;
+  border-color: rgba(56, 242, 255, 0.7);
+  background: rgba(18, 42, 74, 0.88);
+}
+
+.touch-btn.interact {
+  width: 66px;
+  height: 66px;
+  border-color: rgba(78, 255, 176, 0.68);
+}
+
+.touch-btn.pressed {
+  transform: scale(0.92);
+  background: rgba(56, 242, 255, 0.35);
+  border-color: #ffffff;
+}
+
+@media (max-width: 920px) {
+  .hud-controls-mini {
+    display: none;
+  }
+}
+

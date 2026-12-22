@@ -6,6 +6,7 @@
 
 import { GAME_STATES } from './game.js';
 import { LEVELS } from './levels.js';
+import { TouchControls } from './touch.js';
 
 export class GameUI {
   constructor(rootElement, engine) {
@@ -78,6 +79,10 @@ export class GameUI {
     this.root.appendChild(this.hudEl);
     this.root.appendChild(this.overlayEl);
 
+    if (this.engine.input) {
+      this.touchControls = new TouchControls(this.hudEl, this.engine.input);
+    }
+
     this.hudRefs = {
       levelTitle: this.hudEl.querySelector('#hud-level-title'),
       objective: this.hudEl.querySelector('#hud-objective'),
@@ -109,6 +114,7 @@ export class GameUI {
     this.hudEl.classList.toggle('hidden', !isPlaying);
     if (isPlaying) {
       this._updateHud();
+      if (this.touchControls) this.touchControls.updateVisibility();
     }
 
     const overlayKey = `${state}:${this.subView}:${this.engine.currentLevelIndex}:${this.engine.audio ? this.engine.audio.muted : false}`;
