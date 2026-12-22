@@ -76,6 +76,8 @@ export class GameEngine {
     this.screenShakeEnabled = true;
     this.solids = [];
     this.machines = [];
+    this._solidColliders = [];
+    this._backdropCache = null;
     this.constellations = new ConstellationManager();
     this.engagedMachine = null;
     this.lastDialHitZones = null;
@@ -202,6 +204,7 @@ export class GameEngine {
     this.obstacles.load(cfg);
     this.collectibles.load(cfg.collectibles || []);
     this.machines = (cfg.machines || []).map((m) => new PlanisphereMachine(m));
+    this._solidColliders = [...this.solids, ...this.machines];
     this.constellations.load(cfg.constellations || []);
     this.portal = cfg.portal ? new SkyPortal(cfg.portal) : null;
     if (this.particles) {
@@ -220,6 +223,13 @@ export class GameEngine {
     this.gameOverReason = '';
     this.levelFadeAlpha = 1;
     this.levelBannerTimer = 2.4;
+
+    if (this.ui) {
+      this.ui.subView = 'main';
+    }
+    if (this.input) {
+      this.input.endFrame();
+    }
 
     // Snap camera immediately to player on level load
     this.camera.x = Math.max(
@@ -251,6 +261,9 @@ export class GameEngine {
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
       this._resizeObserver = null;
+    }
+    if (this.ui && this.ui.touchControls) {
+      this.ui.touchControls.destroy();
     }
     if (this.input) this.input.destroy();
   }
@@ -313,7 +326,7 @@ export class GameEngine {
         this.player,
         this.world,
         this.obstacles.walls,
-        [...this.solids, ...this.machines],
+        this._solidColliders,
         dt
       );
 
@@ -698,52 +711,70 @@ export class GameEngine {
     ctx.restore();
   }
 
-  renderWorkshopBackdrop(ctx) {
-    const w = this.world.width;
-    const h = this.world.height;
+  _ensureBackdropCache(w, h) {
+    if (
+      this._backdropCache &&
+      this._backdropCache.width === w &&
+      this._backdropCache.height === h
+    ) {
+      return this._backdropCache;
+    }
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = w;
+    offscreen.height = h;
+    const bctx = offscreen.getContext('2d');
 
     // Deep acoustic soundboard gradient
-    const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, 80, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    const grad = bctx.createRadialGradient(w * 0.5, h * 0.45, 80, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
     grad.addColorStop(0, '#161736');
     grad.addColorStop(0.55, '#0d1129');
     grad.addColorStop(1, '#070a18');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
+    bctx.fillStyle = grad;
+    bctx.fillRect(0, 0, w, h);
 
     // Subtle inlaid soundboard grain & brass fret lines
-    ctx.strokeStyle = 'rgba(244, 197, 91, 0.05)';
-    ctx.lineWidth = 1;
+    bctx.strokeStyle = 'rgba(244, 197, 91, 0.05)';
+    bctx.lineWidth = 1;
     const fretSpacing = 80;
     for (let x = fretSpacing; x < w; x += fretSpacing) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
+      bctx.beginPath();
+      bctx.moveTo(x, 0);
+      bctx.lineTo(x, h);
+      bctx.stroke();
     }
 
-    ctx.strokeStyle = 'rgba(56, 242, 255, 0.04)';
+    bctx.strokeStyle = 'rgba(56, 242, 255, 0.04)';
     for (let y = fretSpacing; y < h; y += fretSpacing) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
+      bctx.beginPath();
+      bctx.moveTo(0, y);
+      bctx.lineTo(w, y);
+      bctx.stroke();
     }
 
     // Decorative acoustic rosette rings in center of workshop floor
     const cx = w / 2;
     const cy = h / 2;
-    ctx.strokeStyle = 'rgba(244, 197, 91, 0.08)';
-    ctx.lineWidth = 2;
+    bctx.strokeStyle = 'rgba(244, 197, 91, 0.08)';
+    bctx.lineWidth = 2;
     [130, 170, 260].forEach((r) => {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
+      bctx.beginPath();
+      bctx.arc(cx, cy, r, 0, Math.PI * 2);
+      bctx.stroke();
     });
 
     // Outer workshop brass border
-    ctx.strokeStyle = 'rgba(244, 197, 91, 0.25)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(12, 12, w - 24, h - 24);
+    bctx.strokeStyle = 'rgba(244, 197, 91, 0.25)';
+    bctx.lineWidth = 4;
+    bctx.strokeRect(12, 12, w - 24, h - 24);
+
+    this._backdropCache = offscreen;
+    return offscreen;
+  }
+
+  renderWorkshopBackdrop(ctx) {
+    const cache = this._ensureBackdropCache(this.world.width, this.world.height);
+    ctx.drawImage(cache, 0, 0);
   }
 
   renderWorld(ctx) {

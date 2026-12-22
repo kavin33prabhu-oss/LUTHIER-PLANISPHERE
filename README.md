@@ -24,7 +24,8 @@
   - **Battery B (Planisphere Energy):** Consumed when activating celestial machines; restored by collecting Energy Crystals and fragments.
 - **Workshop Hazards & Traversal**: Stationary, sweeping, and pulsing Dissonant String Tension barriers, rotating harmonic rotors, acoustic abyss chasms, and moving soundboard platforms.
 - **Complete 10-Level Progression** with sequential unlocking, 3-star ratings, personal best score tracking, and `localStorage` persistence.
-- **Procedural Audio & Visual Effects**: Web Audio API synthesized ambient workshop music and SFX (with Master/Music/SFX volume sliders and mute), particle bursts, shockwaves, screen shake, and floating score popups.
+- **PC & Mobile Ready** with responsive 16:9 Canvas scaling (`ResizeObserver` + `visualViewport`), multi-touch virtual joystick, and ergonomic touch action buttons (`Auto` / `Always On` / `Off` in Settings).
+- **Procedural Audio & Visual Effects**: Web Audio API synthesized ambient workshop music and SFX (with Master/Music/SFX volume sliders, mute, and Screen Shake toggle), star-burst constellation particles, portal conduit streams, shockwaves, and smooth Dual-Battery HUD gauges.
 
 ---
 
@@ -149,6 +150,7 @@ LUTHIER-PLANISPHERE/
     ├── particles.js
     ├── audio.js
     ├── ui.js
+    ├── touch.js
     └── storage.js
 ```
 
@@ -176,6 +178,16 @@ LUTHIER-PLANISPHERE/
 18. `polish: refine gameplay and balance all levels`
 19. `test: validate gameplay and finalize documentation`
 20. `release: finalize Luthier Planisphere 1.0`
+21. `Enhance main menu interface and animations`
+22. `Add mobile touch controls`
+23. `Improve responsive canvas scaling`
+24. `Enhance player movement animations`
+25. `Improve Planisphere interaction effects`
+26. `Add constellation particle effects`
+27. `Upgrade dual battery HUD`
+28. `Improve level completion transitions`
+29. `Enhance pause menu and settings`
+30. `Optimize performance and update documentation`
 
 ---
 

@@ -11,6 +11,7 @@ export class ParticleSystem {
     this.popups = [];
     this.ambientMotes = [];
     this.conduitStreams = [];
+    this.maxParticles = 240;
     this.screenFlash = { color: '#38f2ff', alpha: 0 };
   }
 
@@ -50,6 +51,9 @@ export class ParticleSystem {
         rot: Math.random() * Math.PI,
         spin: (Math.random() - 0.5) * 6,
       });
+    }
+    if (this.particles.length > this.maxParticles) {
+      this.particles.splice(0, this.particles.length - this.maxParticles);
     }
   }
 
