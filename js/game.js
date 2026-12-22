@@ -373,10 +373,9 @@ export class GameEngine {
       this.scoredConstellations.add(constellation.id);
       this.score += SCORE_VALUES.CONSTELLATION;
       if (this.particles) {
-        this.particles.spawnBurst(constellation.x, constellation.y, '#4effb0', 26, 180);
-        this.particles.spawnRing(constellation.x, constellation.y, '#4effb0', 95);
-        this.particles.spawnPopup(constellation.x, constellation.y - 36, `+${SCORE_VALUES.CONSTELLATION} CONSTELLATION`, '#4effb0');
-        this.particles.triggerFlash('#38f2ff', 0.16);
+        this.particles.spawnConstellationActivation(constellation, this.portal);
+        this.particles.spawnPopup(constellation.x, constellation.y - 38, `+${SCORE_VALUES.CONSTELLATION} CONSTELLATION`, '#4effb0');
+        this.particles.triggerFlash('#38f2ff', 0.18);
       }
       if (this.audio) this.audio.playConstellationActivate();
     }

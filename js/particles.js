@@ -10,6 +10,7 @@ export class ParticleSystem {
     this.rings = [];
     this.popups = [];
     this.ambientMotes = [];
+    this.conduitStreams = [];
     this.screenFlash = { color: '#38f2ff', alpha: 0 };
   }
 
@@ -18,6 +19,7 @@ export class ParticleSystem {
     this.rings = [];
     this.popups = [];
     this.ambientMotes = [];
+    this.conduitStreams = [];
     for (let i = 0; i < count; i++) {
       this.ambientMotes.push({
         x: Math.random() * worldWidth,
@@ -31,7 +33,7 @@ export class ParticleSystem {
     }
   }
 
-  spawnBurst(x, y, color = '#38f2ff', count = 16, speed = 150) {
+  spawnBurst(x, y, color = '#38f2ff', count = 16, speed = 150, shape = 'circle') {
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
       const mag = speed * (0.45 + Math.random() * 0.7);
@@ -40,11 +42,66 @@ export class ParticleSystem {
         y,
         vx: Math.cos(angle) * mag,
         vy: Math.sin(angle) * mag,
-        life: 0.4 + Math.random() * 0.35,
-        maxLife: 0.75,
-        size: 2 + Math.random() * 2.8,
+        life: 0.4 + Math.random() * 0.4,
+        maxLife: 0.8,
+        size: 2 + Math.random() * 3,
         color,
+        shape,
+        rot: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 6,
       });
+    }
+  }
+
+  spawnConstellationActivation(constellation, portal = null) {
+    const cx = constellation.x;
+    const cy = constellation.y;
+
+    // Double shockwave rings
+    this.spawnRing(cx, cy, '#4effb0', 110);
+    this.spawnRing(cx, cy, '#f4c55b', 72);
+
+    // Spiral celestial sparkles around the medallion
+    for (let i = 0; i < 24; i++) {
+      const a = (Math.PI * 2 * i) / 24;
+      const spd = 90 + (i % 3) * 45;
+      this.particles.push({
+        x: cx + Math.cos(a) * 18,
+        y: cy + Math.sin(a) * 18,
+        vx: Math.cos(a + 0.4) * spd,
+        vy: Math.sin(a + 0.4) * spd,
+        life: 0.65 + Math.random() * 0.35,
+        maxLife: 1.0,
+        size: 3.5 + Math.random() * 2.5,
+        color: i % 2 === 0 ? '#38f2ff' : '#f4c55b',
+        shape: 'star',
+        rot: a,
+        spin: 4.5,
+      });
+    }
+
+    // Star-node bursts at every star vertex of the constellation pattern
+    if (Array.isArray(constellation.stars)) {
+      for (const star of constellation.stars) {
+        this.spawnBurst(cx + star.x, cy + star.y, '#ffffff', 6, 75, 'star');
+      }
+    }
+
+    // Energy conduit stream particles traveling toward the Sky Portal
+    if (portal) {
+      for (let i = 0; i < 14; i++) {
+        this.conduitStreams.push({
+          sx: cx,
+          sy: cy,
+          tx: portal.x,
+          ty: portal.y,
+          progress: -i * 0.045, // staggered launch
+          speed: 1.25 + Math.random() * 0.35,
+          arcOffset: (Math.random() - 0.5) * 65,
+          color: i % 2 === 0 ? '#4effb0' : '#38f2ff',
+          size: 3.2 + Math.random() * 1.6,
+        });
+      }
     }
   }
 
@@ -91,8 +148,18 @@ export class ParticleSystem {
       p.y += p.vy * dt;
       p.vx *= Math.max(0, 1 - dt * 3.5);
       p.vy *= Math.max(0, 1 - dt * 3.5);
+      if (p.spin) p.rot = (p.rot || 0) + p.spin * dt;
       p.life -= dt;
       if (p.life <= 0) this.particles.splice(i, 1);
+    }
+
+    for (let i = this.conduitStreams.length - 1; i >= 0; i--) {
+      const st = this.conduitStreams[i];
+      st.progress += st.speed * dt;
+      if (st.progress >= 1) {
+        this.spawnBurst(st.tx, st.ty, st.color, 3, 60, 'star');
+        this.conduitStreams.splice(i, 1);
+      }
     }
 
     for (let i = this.rings.length - 1; i >= 0; i--) {
@@ -139,14 +206,55 @@ export class ParticleSystem {
       ctx.restore();
     }
 
-    // Burst particles
+    // Conduit stream particles flowing to portal
+    for (const st of this.conduitStreams) {
+      if (st.progress < 0) continue;
+      const t = st.progress;
+      const dx = st.tx - st.sx;
+      const dy = st.ty - st.sy;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const curve = Math.sin(t * Math.PI) * st.arcOffset;
+      const px = st.sx + dx * t + nx * curve;
+      const py = st.sy + dy * t + ny * curve;
+
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = st.color;
+      ctx.beginPath();
+      ctx.arc(px, py, st.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Burst particles (circle & star sparkles)
     for (const p of this.particles) {
       const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.save();
       ctx.globalAlpha = alpha;
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.shape === 'star') {
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot || 0);
+        const s = p.size;
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 1.4);
+        ctx.lineTo(s * 0.42, -s * 0.42);
+        ctx.lineTo(s * 1.4, 0);
+        ctx.lineTo(s * 0.42, s * 0.42);
+        ctx.lineTo(0, s * 1.4);
+        ctx.lineTo(-s * 0.42, s * 0.42);
+        ctx.lineTo(-s * 1.4, 0);
+        ctx.lineTo(-s * 0.42, -s * 0.42);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
 
